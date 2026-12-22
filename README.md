@@ -1,3 +1,13 @@
+## TO DO:
+1. Bring over updates from private repo for full claude code mod
+2. Add profile support
+3. Add profiles for Tim (original) & Mike (my tweaks)
+4. Port to opencode
+
+
+All credit to Tim for the upstream, this was an amazing jumping off point, exactly what I was after!
+
+
 # session-card
 
 **A status card for when Claude has finished and it's your turn: what's done, what you need to do next, and what's blocked.**
