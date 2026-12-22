@@ -5,7 +5,7 @@
 4. Port to opencode
 
 
-All credit to Tim for the upstream, this was an amazing jumping off point, exactly what I was after!
+All credit to Tim (https://github.com/timoconnellaus) for the upstream, this was an amazing jumping off point, exactly the inspiration I was after!
 
 
 # session-card
