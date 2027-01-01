@@ -28,7 +28,7 @@ Use the `show_widget` tool (from the `visualize` MCP server; if it's deferred, l
 ```html
 <h2 class="sr-only">SUMMARY</h2>
 <div id="sc"></div>
-<script src="https://cdn.jsdelivr.net/gh/timoconnellaus/session-card@v3.2.0/renderer.js" integrity="sha384-pq1LaJDWJmzJ8WWueICaBlJquIDhPeT516sENKvBYK74diyff2/0D/9Vak2TgAEG" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/gh/timoconnellaus/session-card@v3.2.0/renderer.js" integrity="sha384-dHkls24ZFqpM2f+sGTTMw4tOS0Fayh0hKF6H3s3pxE/zFk8NuPJBoKRdLj/guis6" crossorigin="anonymous"></script>
 <script>
 const spec = { "project": "repo-name", "title": "TITLE", "about": "ABOUT", "summary": "SUMMARY", "blocks": [ ... ] };
 window.SessionCard ? SessionCard.render('#sc', spec) : (document.getElementById('sc').textContent = spec.summary);

@@ -75,7 +75,7 @@
   const md = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>');
   const st = (s, d = 'idle') => (STATES.includes(s) ? s : d);
   const icon = (n, extra = '') => (n ? `<i class="ti ti-${esc(n)}"${extra} aria-hidden="true"></i>` : '');
-  const arr = (x) => (Array.isArray(x) ? x : x == null ? [] : [x]);
+  const arr = (x) => (Array.isArray(x) ? x.filter((v) => v != null) : x == null ? [] : [x]);
   const opt = (o) => (typeof o === 'string' ? { label: o } : o);
 
   function cost(it) {
@@ -646,8 +646,8 @@
     for (const b of arr(spec && spec.blocks)) {
       if (b.type === 'banner') lines.push(`${mark[st(b.state, 'you')]} ${b.title || BANNER[st(b.state, 'you')][1]}${b.sub ? `: ${b.sub}` : ''}`);
       if (b.type === 'lanes') for (const l of arr(b.lanes)) for (const it of arr(l.items)) lines.push(`${mark[st(l.state)]} ${typeof it === 'string' ? it : [it.lead, it.text].filter(Boolean).join(' ')}`);
-      if (b.type === 'step') lines.push(`${mark.you} ${b.title}`);
-      if (b.type === 'note') lines.push(`${mark[st(b.state, 'stop')]} ${b.text}`);
+      if (b.type === 'step') lines.push(`${mark.you} ${b.title || ''}`);
+      if (b.type === 'note') lines.push(`${mark[st(b.state, 'stop')]} ${b.text || ''}`);
     }
     return lines.join('\n');
   }
