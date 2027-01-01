@@ -486,7 +486,7 @@ test('question blocks apply inline markdown and escape HTML', () => {
   assertNoControls(html);
 });
 
-test('malformed null nested question entries throw in the current renderer (known limitation)', () => {
+test('malformed null nested question entries throw in the current renderer (known limitation, follow-up #15)', () => {
   const env = createRendererEnv();
   const cases = [
     ['decide null option', { type: 'decide', title: 'Decide', options: [null] }],
@@ -498,10 +498,11 @@ test('malformed null nested question entries throw in the current renderer (know
   cases.forEach(([label, block], index) => {
     // Ticket #9 asks malformed specs to degrade gracefully, but the shipped renderer
     // dereferences nested entries without a guard. Pin the throw as current behavior.
+    // Follow-up: #15 tracks fixing this in the renderer.
     assert.throws(
       () => env.renderCard({ blocks: [block] }, { id: `malformed-question-${index}` }),
       { name: 'TypeError' },
-      `${label}: current renderer throws on a null nested entry (known limitation)`,
+      `${label}: current renderer throws on a null nested entry (known limitation, follow-up #15)`,
     );
   });
 });

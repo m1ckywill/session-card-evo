@@ -795,7 +795,7 @@ test('single-object list fields normalize to one entry', () => {
   });
 });
 
-test('malformed null nested entries in workflow list fields throw in the current renderer (known limitation)', () => {
+test('malformed null nested entries in workflow list fields throw in the current renderer (known limitation, follow-up #15)', () => {
   const env = createRendererEnv();
   const cases = [
     ['step checks', { type: 'step', checks: [null] }],
@@ -812,10 +812,11 @@ test('malformed null nested entries in workflow list fields throw in the current
   cases.forEach(([label, block], index) => {
     // Ticket #9 asks malformed specs to degrade gracefully, but the shipped renderer
     // dereferences nested entries without a guard. Pin the throw as current behavior.
+    // Follow-up: #15 tracks fixing this in the renderer.
     assert.throws(
       () => env.renderCard({ blocks: [block] }, { id: `malformed-workflow-${index}` }),
       { name: 'TypeError' },
-      `${label}: current renderer throws on a null nested entry (known limitation)`,
+      `${label}: current renderer throws on a null nested entry (known limitation, follow-up #15)`,
     );
   });
 });

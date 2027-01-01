@@ -273,24 +273,26 @@ test('text tolerates missing optional block fields', () => {
   }
 });
 
-test('text pins literal undefined output for a missing step title or note text (known limitation)', () => {
+test('text pins literal undefined output for a missing step title or note text (known limitation, follow-up #15)', () => {
   const env = createRendererEnv();
 
   // Ticket #9 asks missing optional fields to degrade gracefully. The shipped renderer
   // interpolates these fields directly, so it emits the literal text "undefined".
   // Pin that behavior as a known limitation rather than treating it as desired output.
+  // Follow-up: #15 tracks fixing this in the renderer.
   assert.equal(env.SessionCard.text({ blocks: [{ type: 'step', title: 'Step' }] }), '🟠 Step');
   assert.equal(env.SessionCard.text({ blocks: [{ type: 'step' }] }), '🟠 undefined');
   assert.equal(env.SessionCard.text({ blocks: [{ type: 'note', text: 'Note' }] }), '🔴 Note');
   assert.equal(env.SessionCard.text({ blocks: [{ type: 'note' }] }), '🔴 undefined');
 });
 
-test('text throws on null block entries (known renderer limitation; render ignores them)', () => {
+test('text throws on null block entries (known renderer limitation, follow-up #15; render ignores them)', () => {
   const env = createRendererEnv();
 
   // Ticket #9 also asks malformed specs to degrade gracefully in text(). The shipped
   // renderer lacks a falsy-block guard in text() (render() has one). This pins the
   // current throw as a known limitation, not a desired feature.
+  // Follow-up: #15 tracks fixing this in the renderer.
   assert.throws(() => env.SessionCard.text({ blocks: [null] }), { name: 'TypeError' });
   assert.throws(() => env.SessionCard.text({ blocks: [undefined] }), { name: 'TypeError' });
 
