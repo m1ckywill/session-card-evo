@@ -12,7 +12,13 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Count open blockers**: `gh api repos/<owner>/<repo>/issues/<n> --jq .issue_dependencies_summary.blocked_by` (open blockers only; 0 means startable). `gh issue view <n> --json blockedBy` also lists closed blockers, so filter it: `--jq '[.blockedBy.nodes[] | select(.state == "OPEN")] | length'`.
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
-- **Close**: post the explanation with `gh issue comment <number> --body "..."`, then `gh issue close <number>`. On an already-closed issue, `gh issue close --comment` drops the comment and still exits 0.
+- **Close**: only after every acceptance criterion is met (see **Definition of done**); post the explanation with `gh issue comment <number> --body "..."`, then `gh issue close <number>`. On an already-closed issue, `gh issue close --comment` drops the comment and still exits 0.
+
+## Definition of done
+
+- Close a ticket only when every acceptance criterion is met. A green test that pins the current broken behavior does not satisfy a criterion asking for different behavior.
+- If the current spec's constraints prevent a criterion from being met, do not close the ticket with a caveat: keep it open, or file and link a follow-up issue that records the unmet criterion.
+- When a test must pin known-defect behavior, name the follow-up issue in the test comment and test name, and leave the affected ticket open until the fix lands.
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
