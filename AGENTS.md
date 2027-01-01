@@ -11,6 +11,17 @@ If a branch holds only planning work and no implementation yet, rebase it onto t
 
 Create implementation worktrees under `/home/mike/.local/share/opencode/worktree/`; keep `/tmp/opencode` for scratch notes only. `/tmp` is a separate filesystem (so `git worktree move` fails across it), and an ancestor `package.json` there can change Node module resolution.
 
+## Pull request workflow
+
+All changes to `main` must go through a pull request. Never push directly to `main` or force-push `origin/main` without explicit approval from the session owner.
+
+1. Create a feature branch from `origin/main`: `git fetch origin && git checkout -b <branch> origin/main`
+2. Implement and test on the branch.
+3. Push the branch to origin: `git push origin <branch>`
+4. Open a PR from the branch against `main` via `gh pr create` or GitHub UI.
+5. Review passes and `node --test tests/*.test.js` is green before merging.
+6. Merge via the PR, not by pushing directly to `main`.
+
 Editing `renderer.js` requires recomputing the sha384 integrity hash in `skills/session-card/SKILL.md` — `tests/release.test.js` enforces the match. Never change one without the other.
 
 ## Coding standards (reviewer checklist)
