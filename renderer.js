@@ -4,7 +4,7 @@
    inputs, the user answers in chat. Only spec.interactive === true restores the
    pre-v3 interactive shell and uses the host's global sendPrompt(text). */
 (function () {
-  const VERSION = '3.1.0';
+  const VERSION = '3.2.0';
 
   const CSS = `
 .sc{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;background:var(--surface-2);border:0.5px solid var(--border);border-radius:6px;padding:12px 14px;font-size:13px;line-height:1.4;color:var(--text-primary);--sc-you:#7C3AED;--sc-you-b:#F3E8FF;--sc-you-l:#C084FC;--sc-done:#15803D;--sc-done-b:#DCFCE7;--sc-done-l:#4ADE80;--sc-next:#0E7490;--sc-next-b:#CFFAFE;--sc-next-l:#22D3EE;--sc-stop:#BE123C;--sc-stop-b:#FFE4E6;--sc-stop-l:#FB7185}

@@ -11,13 +11,13 @@ const ROOT = path.resolve(__dirname, '..');
 
 test('release metadata and docs stay consistent with the renderer version and hash', () => {
   const env = createInteractiveEnv();
-  assert.equal(env.window.SessionCard.version, '3.1.0');
+  assert.equal(env.window.SessionCard.version, '3.2.0');
 
   const rendererSource = fs.readFileSync(path.join(ROOT, 'renderer.js'), 'utf8');
   const expectedIntegrity = `sha384-${crypto.createHash('sha384').update(rendererSource).digest('base64')}`;
 
   const plugin = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8'));
-  assert.equal(plugin.version, '3.1.0');
+  assert.equal(plugin.version, '3.2.0');
   assert.match(plugin.description, /information-only/i);
   assert.match(plugin.description, /interactive/i);
 
@@ -27,7 +27,7 @@ test('release metadata and docs stay consistent with the renderer version and ha
   assert.equal(marketplacePlugin.description, plugin.description);
 
   const skill = fs.readFileSync(path.join(ROOT, 'skills', 'session-card', 'SKILL.md'), 'utf8');
-  assert.ok(skill.includes('session-card@v3.1.0/renderer.js'));
+  assert.ok(skill.includes('session-card@v3.2.0/renderer.js'));
   assert.ok(skill.includes(`integrity="${expectedIntegrity}"`), 'skill integrity should match renderer.js');
   assert.ok(skill.includes('SESSION_CARD_INTERACTIVE=1'));
   assert.ok(skill.includes('"interactive": true'));
@@ -37,7 +37,7 @@ test('release metadata and docs stay consistent with the renderer version and ha
 
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   assert.ok(readme.startsWith('## TO DO:'), 'keep the local TO DO header');
-  assert.ok(readme.includes('session-card@v3.1.0/renderer.js'));
+  assert.ok(readme.includes('session-card@v3.2.0/renderer.js'));
   assert.ok(readme.includes('SESSION_CARD_INTERACTIVE=1'));
   assert.ok(readme.includes('SESSION_CARD_TERMINAL=1'));
   assert.ok(readme.includes('/clear'));
