@@ -1,6 +1,8 @@
 /* session-card renderer: turns a JSON spec into an end-of-turn status card.
    Runs inside a Claude chat widget. Uses the host's theme CSS variables,
-   Tabler outline icons (`ti ti-*`). It only informs: no buttons or inputs; the user answers in chat. */
+   Tabler outline icons (`ti ti-*`). By default it only informs: no buttons or
+   inputs, the user answers in chat. Only spec.interactive === true restores the
+   pre-v3 interactive shell and uses the host's global sendPrompt(text). */
 (function () {
   const VERSION = '3.0.0';
 
@@ -96,9 +98,6 @@
     return shown + `<details class="sc-fold"><summary>${esc(summary || `${rest.length} more`)}<span class="sc-sh"></span></summary>${rest.map((it, i) => item(it, numbered ? max + i + 1 : undefined)).join('')}</details>`;
   }
 
-  // Cards only inform: buttons and inputs are gone, the user answers in chat.
-  const button = () => '';
-
   // The banner's colour follows the rules, whatever state was asked for: anything waiting on the
   // user makes it their turn, and "done" never shows while something is still open.
   const YOU_BLOCKS = ['decide', 'ask', 'reply', 'approve', 'rank', 'park', 'step', 'cmd'];
@@ -143,8 +142,14 @@
   // Questions are numbered across the card so the user can answer "1a, 2 yes" in chat.
   const qnum = (ctx, bump) => { if (bump) ctx.n = (ctx.n || 0) + 1; return bump ? String(ctx.n) : ''; };
 
-  // Blocks render read-only; questions are numbered so the user can answer in chat.
-  function renderBlocks(spec, ctx) {
+  // Blocks render read-only by default; questions are numbered so the user can answer in chat.
+  // When spec.interactive === true, generic buttons and copy controls are restored.
+  function renderBlocks(spec, ctx, interactive) {
+    const button = interactive ? (b, cls = '') => {
+      if (typeof b === 'string') b = { label: b, send: b };
+      if (b.copy) return `<button type="button" data-copy="${esc(b.copy)}">${esc(b.label || 'Copy')}</button>`;
+      return `<button type="button" class="${b.primary ? 'sc-pri you ' : ''}${cls}" data-p="${esc(b.send || b.label)}" title="Puts this in your message box">${esc(b.label)}</button>`;
+    } : () => '';
     const B = {
       banner(b) {
         const s = derive(arr(spec.blocks), st(b.state, 'you'));
@@ -200,12 +205,12 @@
         return `<div class="sc-rows">${arr(b.rows).map((r) => {
           const s = st(r.state);
           const tag = r.tag || { done: 'Done', you: 'You', next: 'Claude', stop: 'Blocked', idle: 'Later' }[s];
-          return `<div class="sc-row ${s}${r.hot ?? s === 'you' ? ' sc-on' : ''}"><span class="sc-tag">${esc(tag)}</span><span class="sc-tx">${md(r.text)}${cost(r)}</span>${arr(r.buttons).map((x) => button(x)).join('')}</div>`;
+          return `<div class="sc-row ${s}${r.hot ?? s === 'you' ? ' sc-on' : ''}"><span class="sc-tag">${esc(tag)}</span><span class="sc-tx">${md(r.text)}${cost(r)}</span>${interactive ? arr(r.buttons).map((x) => button(x)).join('') : ''}</div>`;
         }).join('')}</div>`;
       },
       note: (b) => `<div class="sc-note ${st(b.state, 'stop')}">${icon(b.icon || (b.state === 'next' ? 'info-circle' : 'alert-triangle'))}<span>${md(b.text)}</span></div>`,
       later: (b) => `<div class="sc-later"><div>${md(b.title || 'Ideas for later, no rush')}</div>${b.text ? md(b.text) : items(b.items, { max: 5 })}</div>`,
-      cmd: (b) => `<div class="sc-cmd"><code>${esc(b.cmd)}</code></div>`,
+      cmd: (b) => `<div class="sc-cmd"><code>${esc(b.cmd)}</code>${interactive ? `<button type="button" data-copy="${esc(b.cmd)}">Copy</button>` : ''}</div>`,
       chips: (b) => `<div class="sc-chips">${arr(b.chips).map((c) => `<span class="sc-pill ${st(c.state)}">${md(c.text)}</span>`).join('')}</div>`,
       meta: (b) => `<div class="sc-meta">${md(b.text)}</div>`,
       win: (b) => `<div class="sc-win ${st(b.state, 'done')}">${icon('trending-up')}<span>${md(b.text)}</span>${b.meta ? `<span class="sc-meta">${md(b.meta)}</span>` : ''}</div>`,
@@ -251,9 +256,9 @@
       },
       risk(b) {
         const s = st(b.state, b.irreversible ? 'stop' : 'you');
-        return `<div class="sc-box ${s}" style="border-color:var(--l)"><div class="sc-h">${icon('shield-exclamation')}${md(b.title || 'Risk and rollback')}${b.irreversible ? '<span class="sc-pill" style="margin-left:auto">Irreversible</span>' : ''}</div>${items(b.items, { max: 6 })}${b.rollback ? `<div class="sc-cmd" style="margin-top:10px"><code>${esc(b.rollback)}</code></div>` : ''}</div>`;
+        return `<div class="sc-box ${s}" style="border-color:var(--l)"><div class="sc-h">${icon('shield-exclamation')}${md(b.title || 'Risk and rollback')}${b.irreversible ? '<span class="sc-pill" style="margin-left:auto">Irreversible</span>' : ''}</div>${items(b.items, { max: 6 })}${b.rollback ? `<div class="sc-cmd" style="margin-top:10px"><code>${esc(b.rollback)}</code>${interactive ? `<button type="button" data-copy="${esc(b.rollback)}">Copy</button>` : ''}</div>` : ''}</div>`;
       },
-      actions: () => '',
+      actions: (b) => (interactive ? `<div class="sc-act">${arr(b.buttons).map((x) => button(x)).join('')}</div>` : ''),
 
       decide(b) {
         const n = qnum(ctx, true);
@@ -293,10 +298,177 @@
     }).join('');
   }
 
+  // Interactive wiring: delegated controls, answer composition and copy/send helpers.
+  // Question registration is empty for generic cards, so question-specific work is dormant.
+  function wire(root, spec, ctx) {
+    const qel = (q) => root.querySelector(`[data-qid="${q.id}"]`);
+    const textOf = (el) => {
+      const t = el.querySelector('.sc-in');
+      return t && !t.closest('[hidden]') ? t.value.trim() : '';
+    };
+    const value = (q) => {
+      const el = qel(q);
+      if (!el) return '';
+      if (q.kind === 'rank') {
+        const rows = [...el.querySelectorAll('.sc-rk')];
+        const on = rows.filter((r) => !r.classList.contains('off')).map((r, i) => `${i + 1}) ${r.dataset.v}`);
+        const off = rows.filter((r) => r.classList.contains('off')).map((r) => r.dataset.v);
+        return on.join(', ') + (off.length ? `; drop: ${off.join(', ')}` : '');
+      }
+      if (q.kind === 'ticks') {
+        const rows = [...el.querySelectorAll('.sc-ckr')].map((r) => [r.dataset.v, r.querySelector('input:checked')?.value]);
+        const group = (k) => rows.filter(([, v]) => v === k).map(([n]) => n);
+        const parts = [['works', group('works')], ['broken', group('broken')], ["didn't try", group('not tried')], ['not marked', rows.filter(([, v]) => !v).map(([n]) => n)]].filter(([, l]) => l.length).map(([k, l]) => `${k}: ${l.join(', ')}`);
+        if (!rows.some(([, v]) => v)) return '';
+        const t = textOf(el);
+        return parts.join('; ') + (t ? `. ${t}` : '');
+      }
+      if (q.kind === 'text') return textOf(el);
+      const r = el.querySelector('input[type=radio]:checked');
+      let v = r ? r.value + (r.hasAttribute('data-rec') ? ' (as you suggested)' : '') : '';
+      const t = textOf(el);
+      if (t) v += (v ? '. ' : '') + t;
+      return v;
+    };
+    const problem = (q) => {
+      const el = qel(q);
+      const v = value(q);
+      if (q.req && !v) return q.kind === 'text' ? 'Write a few words first.' : q.kind === 'ticks' ? 'Mark at least one check.' : 'Pick one first.';
+      if (q.kind === 'text' && q.min && v.length < q.min) return q.msg || `A few more words, at least ${q.min} characters.`;
+      if (q.kind === 'approve' && el.querySelector('input:checked')?.value === 'approved with a change' && !textOf(el)) return 'Say what to change.';
+      return '';
+    };
+    const send = spec.send || {};
+    const goLine = () => root.querySelector('input[data-go]:checked')?.value ?? send.go;
+    const message = () => [send.intro || 'My answers:', ...ctx.qs.map((q) => `- ${q.label}: ${value(q) || 'skipped'}`), goLine()].filter(Boolean).join('\n');
+    const prev = root.querySelector('.sc-prev');
+    const update = () => {
+      ctx.qs.forEach((q) => {
+        const el = qel(q);
+        el?.querySelectorAll('[data-when]').forEach((w) => { w.hidden = el.querySelector('input:checked')?.value !== w.dataset.when; });
+        el?.querySelectorAll('.sc-rk').forEach((r, _, all) => { const on = [...all].filter((x) => !x.classList.contains('off')); r.querySelector('em').textContent = r.classList.contains('off') ? '–' : on.indexOf(r) + 1; });
+      });
+      if (prev) prev.textContent = message();
+    };
+    // sendPrompt adds the text to the user's message box; they press Enter. Buttons stay live so
+    // they can be pressed again, and each message ends with a line break so two don't run together.
+    const go = (text, btn) => {
+      if (typeof sendPrompt === 'function') sendPrompt(text + '\n');
+      else console.log('[session-card] sendPrompt:', text);
+      if (btn && !btn.dataset.label) {
+        btn.dataset.label = btn.innerHTML;
+        btn.innerHTML = `${icon('check')}Added`;
+        setTimeout(() => { btn.innerHTML = btn.dataset.label; delete btn.dataset.label; }, 1500);
+      }
+    };
+    // The card lives in a sandboxed frame where navigator.clipboard is often blocked, so try the
+    // older execCommand copy first (it works inside the click), then the clipboard API, and if both
+    // fail, select the text so the user can press Cmd+C.
+    const flash = (btn, label) => {
+      if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+      btn.textContent = label;
+      clearTimeout(btn._t);
+      btn._t = setTimeout(() => { btn.textContent = btn.dataset.label; delete btn.dataset.label; }, 1800);
+    };
+    const copy = (text, btn) => {
+      let ok = false;
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
+        document.body.appendChild(ta);
+        ta.select();
+        ok = typeof document.execCommand === 'function' && document.execCommand('copy');
+        ta.remove();
+      } catch (e) { ok = false; }
+      if (ok) return flash(btn, 'Copied');
+      const selectIt = () => {
+        try {
+          const code = btn.parentElement?.querySelector('code');
+          if (code && typeof document.createRange === 'function' && typeof getSelection === 'function') {
+            const r = document.createRange();
+            r.selectNodeContents(code);
+            const sel = getSelection();
+            sel.removeAllRanges();
+            sel.addRange(r);
+          }
+        } catch (e) { /* selection is best-effort */ }
+        flash(btn, 'Press ⌘C');
+      };
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        try {
+          Promise.resolve(navigator.clipboard.writeText(text)).then(() => flash(btn, 'Copied'), selectIt);
+        } catch (e) { selectIt(); }
+      } else {
+        selectIt();
+      }
+    };
+    const submit = (btn) => {
+      let first = null;
+      ctx.qs.forEach((q) => {
+        const el = qel(q);
+        if (!el) return;
+        const p = problem(q);
+        el.querySelectorAll('.sc-err').forEach((e) => { e.textContent = p; });
+        el.querySelector('.sc-in')?.setAttribute('aria-invalid', p ? 'true' : 'false');
+        if (p && !first) first = el;
+      });
+      if (first) return first.querySelector('input,textarea')?.focus();
+      go(message(), btn);
+    };
+    const onChange = update;
+    const onInput = (e) => {
+      const el = e.target.closest('[data-qid]');
+      el?.querySelectorAll('.sc-err').forEach((x) => { x.textContent = ''; });
+      e.target.removeAttribute?.('aria-invalid');
+      update();
+    };
+    const onClick = (e) => {
+      const t = e.target.closest('button');
+      if (!t) return;
+      if (t.dataset.mv) {
+        const row = t.closest('.sc-rk');
+        const d = t.dataset.mv;
+        if (d === 'x') row.classList.toggle('off');
+        else if (d === '-1' && row.previousElementSibling?.classList.contains('sc-rk')) row.previousElementSibling.before(row);
+        else if (d === '1' && row.nextElementSibling?.classList.contains('sc-rk')) row.nextElementSibling.after(row);
+        update();
+      } else if (t.dataset.copy != null) {
+        copy(t.dataset.copy, t);
+      } else if (t.hasAttribute('data-reset')) {
+        render(root, spec); // redraw exactly as first drawn: recommended picks, nothing typed, original order
+      } else if (t.hasAttribute('data-send')) {
+        submit(t);
+      } else if (t.dataset.p) {
+        go(t.dataset.p, t);
+      }
+    };
+    const onKeydown = (e) => {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+        const b = root.querySelector('[data-send]');
+        if (b) { e.preventDefault(); submit(b); }
+      }
+    };
+    root.addEventListener('change', onChange);
+    root.addEventListener('input', onInput);
+    root.addEventListener('click', onClick);
+    root.addEventListener('keydown', onKeydown);
+    root._scOff = () => {
+      root.removeEventListener('change', onChange);
+      root.removeEventListener('input', onInput);
+      root.removeEventListener('click', onClick);
+      root.removeEventListener('keydown', onKeydown);
+      delete root._scOff;
+    };
+    update();
+  }
+
   function render(target, spec) {
     let root = typeof target === 'string' ? document.querySelector(target) : target;
     if (!root) return;
     if (root.dataset.scWired) { // a redraw: swap in a clean element so old listeners go with the old one
+      if (typeof root._scOff === 'function') root._scOff();
       const fresh = root.cloneNode(false);
       root.replaceWith(fresh);
       root = fresh;
@@ -308,8 +480,14 @@
       s.textContent = CSS;
       document.head.appendChild(s);
     }
-    const ctx = { n: 0 };
     spec = spec || {};
+    const interactive = spec.interactive === true;
+    const uid = Math.random().toString(36).slice(2, 7); // radio names must not clash with another card's
+    const ctx = {
+      n: 0,
+      qs: [],
+      q(o) { const id = `sc${uid}q${this.qs.length}`; this.qs.push({ id, ...o }); return id; },
+    };
     // Header line: whose turn (from the first banner) and which session, for people juggling many.
     const blocks = arr(spec.blocks);
     const bi = blocks.findIndex((x) => x && x.type === 'banner');
@@ -319,7 +497,7 @@
       const s = ban ? derive(blocks, st(ban.state, 'you')) : 'idle';
       head = `<div class="sc-hd ${s}"><span class="sc-dot"></span>${ban ? stateWord(s, ban.title) : ''}<span class="sc-tt">${md(spec.title)}</span>${spec.project ? `<span class="sc-proj">${esc(spec.project)}</span>` : ''}${ban ? `<span class="sc-hm">${md(ban.sub || load(blocks))}</span>` : ''}</div>${spec.about ? `<div class="sc-ab">${md(spec.about)}</div>` : ''}`;
     }
-    const body = renderBlocks(head && ban ? { ...spec, blocks: blocks.filter((_, i) => i !== bi) } : spec, ctx);
+    const body = renderBlocks(head && ban ? { ...spec, blocks: blocks.filter((_, i) => i !== bi) } : spec, ctx, interactive);
     const html = head ? head + (body ? `<div class="sc-body">${body}</div>` : '') : body;
     root.classList.add('sc');
     // The host only gives us theme variables, so read the text colour: light text means a dark screen.
@@ -330,6 +508,7 @@
     root.classList.toggle('sc-dark', dark());
     matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => root.classList.toggle('sc-dark', dark()));
     root.innerHTML = html;
+    if (interactive) wire(root, spec, ctx);
   }
 
   // Plain-text version, for a fallback or a terminal.
