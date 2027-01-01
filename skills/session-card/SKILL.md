@@ -1,6 +1,6 @@
 ---
 name: session-card
-description: Status card for when Claude has finished and the user is up next. A colour-coded, information-only inline widget (no buttons or inputs) showing what's done, what the user needs to do or decide (questions as numbered options to answer in chat), and what's blocked. Use at the end of a turn where Claude is done and waiting on the user, in the Claude desktop app, claude.ai or mobile (anywhere show_widget exists). Never while background work is still running, and never in a plain terminal.
+description: Status card for when Claude has finished and the user is up next. A colour-coded inline widget showing what's done, what the user needs to do or decide (questions as numbered options to answer in chat), and what's blocked; information-only (no buttons or inputs) by default, with opt-in interactive controls only when the SessionStart context enables interactive mode for the session. Use at the end of a turn where Claude is done and waiting on the user, in the Claude desktop app, claude.ai or mobile (anywhere show_widget exists). Never while background work is still running, and never in a plain terminal.
 ---
 
 # Session card
@@ -17,7 +17,9 @@ Show a card when **you have finished and the user is up next**. The point is tha
 
 A stop hook backs this up: when a turn ends with you waiting on the user and no card (and no background work running), it sends a "Turn check (session-card)" nudge, and you show one then (no text before it, then the `Next: "…"` line).
 
-**Information only.** The card has no buttons, inputs or copy buttons. It tells the user where things stand; they answer in chat. Questions are shown as numbered items with lettered options and your recommendation marked, so a reply like "1a, 2 yes" is enough.
+**Information only by default.** Unless the session context says interactive mode is enabled, the card has no buttons, inputs or copy buttons. It tells the user where things stand; they answer in chat. Questions are shown as numbered items with lettered options and your recommendation marked, so a reply like "1a, 2 yes" is enough.
+
+**Interactive mode (opt-in).** A SessionStart hook tells you at the start of the session whether interactive mode is enabled (`SESSION_CARD_INTERACTIVE=1`). Only set the top-level spec guard `"interactive": true` when that session context reports interactive mode is enabled for this session. Leave it out (or `false`) otherwise: cards without the guard are always information only, including old or cached cards, and no controls are wired. When interactive mode is enabled and you set the guard, the renderer restores buttons, radio and checkbox inputs, text boxes, copy controls, the answer footer and message preview described below. Do not mention the flag or the guard to the user in chat; just draw cards that fit the session mode.
 
 ## Drawing it
 
@@ -26,12 +28,14 @@ Use the `show_widget` tool (from the `visualize` MCP server; if it's deferred, l
 ```html
 <h2 class="sr-only">SUMMARY</h2>
 <div id="sc"></div>
-<script src="https://cdn.jsdelivr.net/gh/timoconnellaus/session-card@v3.0.0/renderer.js" integrity="sha384-ROqPqDcWL1ixnPQXQ9nfRd0Sx1NLUQr+bQ89k1DNBSb4YZFxBu2SiEsjLZimgWDg" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/gh/timoconnellaus/session-card@v3.2.0/renderer.js" integrity="sha384-pq1LaJDWJmzJ8WWueICaBlJquIDhPeT516sENKvBYK74diyff2/0D/9Vak2TgAEG" crossorigin="anonymous"></script>
 <script>
 const spec = { "project": "repo-name", "title": "TITLE", "about": "ABOUT", "summary": "SUMMARY", "blocks": [ ... ] };
 window.SessionCard ? SessionCard.render('#sc', spec) : (document.getElementById('sc').textContent = spec.summary);
 </script>
 ```
+
+In an interactive session, add the top-level guard `"interactive": true` to `spec` (alongside `"blocks"`). Never add it when the SessionStart context says interactive mode is disabled.
 
 Every card starts with a header, because the user juggles many sessions and needs to know which one this is without reading back:
 
@@ -100,13 +104,13 @@ Every block is `{"type": ..., ...}`. Items in lists are a string or `{"text", "l
 - `tiles` `{tiles: [{state, label, value}]}`: counts. `rows` `{rows: [{state, text, tag?, cost?}]}`: one tagged list, yours first.
 - `win` `{text, meta?}`: progress since the last card. Facts only, no praise.
 - `exit` `{state, text, sub?}`: `idle` "**Safe to stop here.**" with how to pick up; `next` for real background work; `stop` for "don't walk away yet".
-- `note` `{state, text}`, `skip` `{text}` (safe to ignore, at most 2 things), `later` `{text | items}`, `fold` `{summary, items}`, `chips`, `meta`, `cmd` `{cmd}` (a command the user runs, with Copy).
+- `note` `{state, text}`, `skip` `{text}` (safe to ignore, at most 2 things), `later` `{text | items}`, `fold` `{summary, items}`, `chips`, `meta`, `cmd` `{cmd}` (a command the user runs; in interactive mode it has a Copy button).
 
 **Dev workflow**
 - `git` `{branch, worktree?, ahead?, behind?, base?, dirty?, merged?, asOf?}`: neutral grey facts; only uncommitted changes and "behind" are coloured.
 - `pr`, `checks` `{title?, rows: [{state, name, scope?, evidence?}]}`, `proof` `{rows: [{grade, text, how?}]}`, `env`, `diff`, `risk` `{items, rollback?, irreversible?}`.
 
-**Questions** (read-only; numbered across the card so the user can answer "1a, 2 yes" in chat)
+**Questions** (read-only by default; numbered across the card so the user can answer "1a, 2 yes" in chat)
 - `decide` `{title, options: [{label, why?, rec?}], other?}`: one real fork, 2–4 lettered options. Mark your pick with `rec` and say if it's easy to undo.
 - `ask` `{questions: [{text, rec?}], choices?}`: small yes/no/later questions; `rec` is shown as "suggested".
 - `reply` `{title, placeholder?}`: something only words can answer; `placeholder` becomes an example.
@@ -115,7 +119,24 @@ Every block is `{"type": ..., ...}`. Items in lists are a string or `{"text", "l
 - `park` `{items: [{text}]}`: open threads to keep, park or drop.
 - `step` with `report: true`: a device test; the user replies with what worked.
 
-There are no buttons: `actions` blocks are ignored. Never ask for secrets: show a `cmd` the user runs themselves. Never pre-fill a result the user must observe.
+By default there are no buttons: `actions` blocks are ignored and question blocks are read-only. Never ask for secrets: show a `cmd` the user runs themselves. Never pre-fill a result the user must observe.
+
+### Interactive cards (`"interactive": true` only when the session is interactive)
+
+With the top-level guard set, the blocks above use their pre-v3 interactive controls. Give each question a stable `q` label (one name per thing: item text, `q` label and sent message match) so composed answers read clearly.
+
+- `decide` `{title, q?, required?, other?, otherPlaceholder?, options: [{label, why?, rec?}]}`: radio options; required unless `required: false`; `rec` is checked by default. With `other: true`, an optional text box can stand in for a choice.
+- `ask` `{questions: [{text, q?, rec?, required?}], choices?, classes?}`: rows of radio choices (default choices `['Yes','No','Later']`); optional per question unless `required: true`; a `rec` matching a choice is checked by default.
+- `reply` `{title, q?, required?, min?, minMessage?, rows?, placeholder?}`: textarea; `min` implies required and enforces at least that many characters (`minMessage` overrides the error text).
+- `approve` `{title, q?, text?, preselect?, tweakPlaceholder?}`: Approve / With a tweak / No. **Not preselected unless `preselect: true`.** Choosing "With a tweak" requires tweak text.
+- `rank` `{title?, q?, items}`: move rows up or down, drop or restore; the composed reply keeps the active order and lists dropped items after `; drop: ...` (or just `drop: ...` when every item is dropped). When every item is dropped the rank block is skipped entirely — nothing is sent for it.
+- `park` `{items: [{text, q?}], parkAll?}`: each thread offers Now / Park / Drop with Park suggested by default; `parkAll` adds a "Park all and stop" button that sends its text directly.
+- `step` with `report: true`: each check offers Works / Broken / Didn't try radios plus optional feedback text. **Every check starts unset**, and at least one mark is required before sending. A non-report `step` checklist stays local to the card and is not sent.
+- `actions` `{buttons: [button]}` and row `buttons`: each button is a string or `{label, send?, copy?, primary?}`. `send` puts that text in the message box; `copy` copies its value; `primary` styles it as the main action. Buttons are only active with the guard.
+- `cmd` commands and `risk` rollback snippets each gain a Copy button; `risk.items` has no rollback control.
+- Footer `send` spec: `{intro?, go?, alt?, label?, buttons?}`. `intro` starts the composed message (default `My answers:`), each answer is a `- label: value` line (unanswered ones say `skipped`), and `go` is appended; `go` + `alt` offers a radio "Then:" choice, and `go` alone shows `Ends with "…"`. The primary button (`label` defaults to `Put in my reply`) puts the composed message in the message box via the host renderer's `sendPrompt` for the user to review, not auto-send; Reset to defaults restores the original card, and a folded Message preview shows the exact text. Ctrl/Cmd+Enter submits when validation passes.
+
+Safe defaults in interactive mode: test report checks start unset, required answers block sending with an inline error and focus the first missing answer, approval is never preselected unless `preselect: true`, recommended choices are marked `(as you suggested)` in the message, and Reset returns to the card's original defaults. If the host renderer lacks `sendPrompt`, the renderer falls back safely instead of throwing. Never ask for secrets or pre-fill an observed result in either mode.
 
 ## Shapes that work
 

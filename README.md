@@ -33,7 +33,9 @@ Then restart Claude Code, or start a new session. There's nothing to configure.
 
 1. **Work as usual.** When Claude has finished and the next move is yours, its reply ends with a card.
 2. **Read the card from the top.** The first line says whose turn it is and which session this is, with a short description underneath, so you know which one you're looking at. Arrows mark what you need to do. What's done and what Claude does next take one line each, and you can tap the done line to see the full list.
-3. **Answer in chat.** The card is information only: no buttons or inputs. Questions are numbered with lettered options and Claude's recommendation marked, so "1a, 2 yes" is a full answer. Claude also ends with a suggested reply, which usually becomes the Tab suggestion in the message box: Tab, then Enter.
+3. **Answer in chat.** By default the card is information only: no buttons or inputs. Questions are numbered with lettered options and Claude's recommendation marked, so "1a, 2 yes" is a full answer. Claude also ends with a suggested reply, which usually becomes the Tab suggestion in the message box: Tab, then Enter.
+
+If you opt into interactive mode with `SESSION_CARD_INTERACTIVE=1` (see Settings), cards for that Claude Code session also bring back controls and forms: radio and checkbox inputs, text boxes, copy buttons, an answer footer with "Put in my reply", a quiet Reset to defaults, and a folded message preview. "Put in my reply" composes your answers into the message box for you to review and send yourself; it does not send automatically. Decide, ask and approve blocks render as answer tiles: tap a tile to select it, tap the chosen tile again to toggle it off, and the choice is composed into the message preview (not sent) until you press "Put in my reply". Rank blocks can move rows up or down and drop or restore them, keeping the active order and listing dropped items in the reply; when every item is dropped the block is skipped entirely and nothing is sent for it. Park blocks offer Now / Park / Drop per thread, with Park suggested, plus a Park all and stop button when the card asks for it. A test-report step asks for Works / Broken / Didn't try on each check plus optional feedback, while a plain step checklist stays local to the card and is never sent. Safe defaults still apply: test-report checks start unset, required answers block sending until complete, and approvals are never preselected unless the card asks for it.
 
 The colours always mean the same thing:
 
@@ -85,7 +87,7 @@ What changed, how we know it works (observed, tested, inferred or unchecked), an
 
 ### Questions
 
-A decision with lettered options and Claude's recommendation marked, a batch of yes/no/later questions, and a plan to approve. Questions are numbered across the card, and you answer them in chat ("1a, 2 yes").
+A decision with lettered options and Claude's recommendation marked, a batch of yes/no/later questions, and a plan to approve. Questions are numbered across the card, and you answer them in chat ("1a, 2 yes"); in opt-in interactive mode these blocks become form controls instead (see Using it).
 
 <p align="center"><img src="docs/images/questions.png" width="600" alt="Numbered questions: a decision with lettered options and a recommendation, yes/no/later questions and a plan to approve, each with a hint on how to answer in chat"></p>
 
@@ -118,22 +120,26 @@ All optional, as environment variables:
 
 | Variable | Effect |
 |---|---|
-| `SESSION_CARD_HOOK=0` | Turns off the stop hook that reminds Claude to show a card when it's done and waiting on you |
+| `SESSION_CARD_HOOK=0` | Turns off both hooks: the stop hook that reminds Claude to show a card when it's done and waiting on you, and the SessionStart hook that reports whether interactive mode is enabled |
 | `SESSION_CARD_MIN_TOOLS=3` | Reminds only after turns with at least this many tool calls or a file edit (default 0: every turn) |
 | `SESSION_CARD_TERMINAL=1` | Lets the hook nudge in a plain terminal session too (off by default) |
+| `SESSION_CARD_INTERACTIVE=1` | Enables opt-in interactive cards for the session: buttons, forms, copy controls, answer footer and preview (off by default; unset, `0`, or any other value keeps cards information-only) |
+
+**Setting lifecycle.** Set these variables in the environment before launching Claude Code (or before running the command that starts it). They are read when Claude Code launches and inherited by hook processes for that run. `/clear` does not change them — the SessionStart hook runs again with the same values. `/reload-plugins` reloads plugin files but does not refresh the process environment, so a changed value is not picked up there; restart Claude Code to change any of them. `SESSION_CARD_INTERACTIVE` follows the same lifecycle as `SESSION_CARD_TERMINAL`. The plain-terminal gate still applies to interactive mode: in a plain terminal both hooks stay quiet unless `SESSION_CARD_TERMINAL=1` overrides it. `SESSION_CARD_HOOK=0` still disables both hooks.
 
 ## How it works
 
-The plugin has two parts:
+The plugin has three parts:
 
 - **A skill** (`skills/session-card/SKILL.md`). It tells Claude when and how to draw a card, describes every block, and sets the honesty rules.
-- **A stop hook** (`hooks/stop.py`). When a desktop or mobile turn ends with Claude waiting on you and no card, it nudges Claude once. It stays quiet while background agents, workflows or backgrounded commands are still running (servers and watchers aside).
+- **A SessionStart hook** (`hooks/session_start.py`). At session start it reads `SESSION_CARD_INTERACTIVE` and tells Claude whether interactive cards are enabled for that session, so the skill knows whether to set the card spec's `"interactive": true` guard. Without the guard, cards stay information-only.
+- **A stop hook** (`hooks/stop.py`). When a desktop or mobile turn ends with Claude waiting on you and no card, it nudges Claude once with wording that matches the active mode (information-only or interactive). It stays quiet while background agents, workflows or backgrounded commands are still running (servers and watchers aside).
 
 To draw a card, Claude writes a short JSON spec and passes it to the `show_widget` tool, together with a renderer loaded from this repo through jsDelivr:
 
 ```html
 <div id="sc"></div>
-<script src="https://cdn.jsdelivr.net/gh/timoconnellaus/session-card@v3.0.0/renderer.js" integrity="…" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/gh/timoconnellaus/session-card@v3.2.0/renderer.js" integrity="…" crossorigin="anonymous"></script>
 <script>SessionCard.render('#sc', { title: "…", about: "…", blocks: [ … ] })</script>
 ```
 
@@ -143,6 +149,7 @@ The renderer is pinned to a version tag, with an integrity hash. Widgets can onl
 
 - **Pre-commit tests:** Enable the repo's test hook once per clone with `git config core.hooksPath .githooks`. Before each commit it runs `node --test tests/*.test.js` from the repo root, and skips with a note when no `tests/*.test.js` files exist.
 - `gallery/index.html` renders every example in `gallery/examples.js`, with buttons for dark mode and phone width. Serve the repo with any static server (`python3 -m http.server`) and open `/gallery/`. `?only=N` shows a single example with no page around it; the README images are taken that way.
+- Run the hook, renderer and parity test suites with `node --test tests/*.test.js` (Node built-ins and Python stdlib only; use the glob so unrelated TypeScript files under `reference/` aren't picked up by bare `node --test`).
 - **To release:**
   1. Change `renderer.js` and bump `VERSION`.
   2. Commit and tag `vX.Y.Z`.
