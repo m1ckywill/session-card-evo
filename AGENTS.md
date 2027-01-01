@@ -9,6 +9,8 @@ When starting a new implementation, fetch and base the work on the current `orig
 If a branch holds only planning work and no implementation yet, rebase it onto the latest
 `origin/main` instead of an older local base.
 
+Create implementation worktrees under `/home/mike/.local/share/opencode/worktree/`; keep `/tmp/opencode` for scratch notes only. `/tmp` is a separate filesystem (so `git worktree move` fails across it), and an ancestor `package.json` there can change Node module resolution.
+
 ## Agent skills
 
 ### Issue tracker
