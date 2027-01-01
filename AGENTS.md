@@ -2,6 +2,13 @@
 
 Assume the base repo for any PR or change is the user's repo, `m1ckywill/session-card-evo`. Never target `timoconnellaus/session-card` unless explicitly instructed.
 
+## Workflow
+
+When starting a new implementation, fetch and base the work on the current `origin/main`:
+`git fetch origin && git rebase origin/main` (or start the new worktree from `origin/main`).
+If a branch holds only planning work and no implementation yet, rebase it onto the latest
+`origin/main` instead of an older local base.
+
 ## Agent skills
 
 ### Issue tracker
