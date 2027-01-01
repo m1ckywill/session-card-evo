@@ -28,7 +28,7 @@
 .sc-li{display:flex;gap:6px;color:var(--text-secondary);margin-top:3px}.sc-h+.sc-li,.sc-li:first-child{margin-top:0}.sc-li>em{font-style:normal;font-family:var(--font-mono);color:var(--c)}.sc-li b{color:var(--text-primary)}
 .sc-step{border:0.5px solid var(--l);border-radius:6px;padding:10px 12px}.sc-big{font-size:16px;font-weight:500;line-height:1.3;margin:6px 0 6px}.sc-ck{display:flex;align-items:center;gap:8px;color:var(--text-secondary);margin-top:4px}.sc-ck input{width:15px;height:15px;flex-shrink:0;accent-color:var(--sc-you)}
 .sc-trk{display:flex;flex-direction:column}.sc-trk>div{position:relative;display:flex;align-items:center;gap:10px;min-height:28px;font-size:12px;color:var(--c)}.sc-trk>div::before{content:"";position:absolute;left:8px;bottom:calc(50% + 11px);width:2px;height:6px;border-radius:1px;background:var(--l)}.sc-trk>div:first-child::before{display:none}.sc-trk i.sc-dot2{flex-shrink:0;width:18px;height:18px;border-radius:50%;background:var(--c);color:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:11px;font-style:normal;box-sizing:border-box}.sc-trk .idle i.sc-dot2{background:transparent;border:1.5px solid var(--border-strong)}.sc-trk .you i.sc-dot2{box-shadow:0 0 0 3px var(--b)}.sc-trk .you{font-weight:500}
-.sc-tiles{display:flex;flex-wrap:wrap;gap:6px}.sc-tile{display:inline-flex;align-items:baseline;gap:5px;background:var(--b);color:var(--c);border:0.5px solid var(--l);border-radius:4px;padding:1px 7px;font-size:11px}.sc-tile strong{order:-1;font-family:var(--font-mono);font-weight:500}
+.sc-tiles{display:flex;flex-wrap:wrap;gap:6px}.sc-tile{display:inline-flex;align-items:baseline;gap:5px;background:var(--b);color:var(--c);border:0.5px solid var(--l);border-radius:4px;padding:1px 7px;font-size:11px;cursor:pointer}.sc-tile strong{order:-1;font-family:var(--font-mono);font-weight:500}.sc-tile.chosen{border-color:var(--l);background:var(--b);box-shadow:inset 0 0 0 1px var(--l);font-weight:500}
 .sc-rows{border:0.5px solid var(--border);border-radius:5px;overflow:hidden}.sc-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:6px 10px;border-top:0.5px solid var(--border)}.sc-row:first-child{border-top:0}.sc-row.sc-on{background:var(--b)}.sc-row>.sc-tx{flex:1;min-width:150px}.sc-tag{flex-shrink:0;min-width:48px;box-sizing:border-box;text-align:center;font-size:11px;font-weight:500;border-radius:4px;padding:1px 7px;background:var(--b);color:var(--c);border:0.5px solid var(--l)}.sc-on .sc-tag{background:transparent}
 .sc-note{display:flex;align-items:baseline;gap:6px;font-size:12px;color:var(--c)}.sc-note b{color:var(--c)}
 .sc-later{font-size:12px;color:var(--text-muted)}.sc-later>div:first-child{font-weight:500;color:var(--text-secondary)}
@@ -281,7 +281,8 @@
         if (interactive) {
           const id = ctx.q({ kind: 'radio', label: b.q || b.title, req: b.required !== false });
           const opts = options.map((o) => `<label class="sc-opt"><input type="radio" name="${id}" value="${esc(o.value || o.label)}"${o.rec ? ' data-rec checked' : ''}><span><b>${md(o.label)}</b>${o.rec ? ' <span class="sc-pill you">Recommended</span>' : ''}${o.why ? `<br>${md(o.why)}` : ''}</span></label>`).join('');
-          return `<div class="sc-box sc-form ${st(b.state, 'you')} sc-hot" data-qid="${id}"><div class="sc-qt">${icon(b.icon || 'arrows-split')}${md(b.title)}</div>${opts}${b.other ? `<input class="sc-in" placeholder="${esc(b.otherPlaceholder || 'Anything to add (optional)')}">` : ''}<div class="sc-err"></div></div>`;
+          const tiles = options.map((o) => `<div class="sc-tile" data-value="${esc(o.value || o.label)}">${md(o.label)}${o.rec ? ' <span class="sc-pill you">Recommended</span>' : ''}${o.why ? ` <span class="sc-ow">${md(o.why)}</span>` : ''}</div>`).join('');
+          return `<div class="sc-box sc-form ${st(b.state, 'you')} sc-hot" data-qid="${id}"><div class="sc-qt">${icon(b.icon || 'arrows-split')}${md(b.title)}</div>${opts}<div class="sc-tiles">${tiles}</div>${b.other ? `<input class="sc-in" placeholder="${esc(b.otherPlaceholder || 'Anything to add (optional)')}">` : ''}<div class="sc-err"></div></div>`;
         }
         const n = qnum(ctx, true);
         const opts = options.map((o, i) => {
@@ -301,7 +302,10 @@
               const rec = q.rec && String(q.rec).toLowerCase() === String(c).toLowerCase();
               return `<label class="${cls[i % 4]}"><input type="radio" name="${id}" value="${esc(String(c).toLowerCase())}"${rec ? ' data-rec checked' : ''}>${esc(c)}</label>`;
             }).join('');
-            return `<div class="sc-row ${st(q.state, 'you')}" data-qid="${id}"><span class="sc-tx">${md(q.text)}${cost(q)}</span><span class="sc-seg">${seg}</span><div class="sc-err" style="flex-basis:100%"></div></div>`;
+            const tiles = choices.map((c) => `<div class="sc-tile" data-value="${esc(String(c).toLowerCase())}">${esc(c)}</div>`).join('');
+            // park reuses the ask renderer (B.ask) but must not get answer tiles.
+            const tilesHtml = b.type === 'ask' ? `<div class="sc-tiles" data-qid="${id}">${tiles}</div>` : '';
+            return `<div class="sc-row ${st(q.state, 'you')}" data-qid="${id}"><span class="sc-tx">${md(q.text)}${cost(q)}</span><span class="sc-seg">${seg}</span><div class="sc-err" style="flex-basis:100%"></div></div>${tilesHtml}`;
           }).join('')}</div>`;
         }
         return `<div class="sc-q you">${arr(b.questions).map((q) => {
@@ -320,7 +324,7 @@
       approve(b) {
         if (interactive) {
           const id = ctx.q({ kind: 'approve', label: b.q || b.title, req: true });
-          return `<div class="sc-box sc-form ${st(b.state, 'you')} sc-hot" data-qid="${id}"><div class="sc-qt">${icon(b.icon || 'file-check')}${md(b.title)}</div>${b.text ? `<div class="sc-li" style="margin-bottom:10px">${md(b.text)}</div>` : ''}<span class="sc-seg"><label class="done"><input type="radio" name="${id}" value="approved"${b.preselect ? ' data-rec checked' : ''}>Approve</label><label class="you"><input type="radio" name="${id}" value="approved with a change">With a tweak</label><label class="stop"><input type="radio" name="${id}" value="rejected">No</label></span><div data-when="approved with a change" hidden><input class="sc-in" placeholder="${esc(b.tweakPlaceholder || 'Change…')}"></div><div class="sc-err"></div></div>`;
+          return `<div class="sc-box sc-form ${st(b.state, 'you')} sc-hot" data-qid="${id}"><div class="sc-qt">${icon(b.icon || 'file-check')}${md(b.title)}</div>${b.text ? `<div class="sc-li" style="margin-bottom:10px">${md(b.text)}</div>` : ''}<span class="sc-seg"><label class="done"><input type="radio" name="${id}" value="approved"${b.preselect ? ' data-rec checked' : ''}>Approve</label><label class="you"><input type="radio" name="${id}" value="approved with a change">With a tweak</label><label class="stop"><input type="radio" name="${id}" value="rejected">No</label></span><div class="sc-tiles"><div class="sc-tile" data-value="approved">Approve</div><div class="sc-tile" data-value="approved with a change">With a tweak</div><div class="sc-tile" data-value="rejected">No</div></div><div data-when="approved with a change" hidden><input class="sc-in" placeholder="${esc(b.tweakPlaceholder || 'Change…')}"></div><div class="sc-err"></div></div>`;
         }
         const n = qnum(ctx, true);
         return `<div class="sc-q you"><div class="sc-qt"><span class="sc-qn">${n}</span>${md(b.title)}</div>${b.text ? `<div class="sc-li">${md(b.text)}</div>` : ''}<div class="sc-hint">Reply approve, approve with a change, or no.</div></div>`;
@@ -509,9 +513,38 @@
       e.target.removeAttribute?.('aria-invalid');
       update();
     };
+    // Tile taps choose (or unchoose) one answer for a question, mirroring the choice onto the
+    // question's radios so the composed message and validation stay in sync. Tapping the chosen
+    // tile again toggles it off. Nothing is sent: the user presses the send button.
+    const toggleTile = (tile) => {
+      const container = tile.closest('.sc-tiles');
+      if (!container) return; // generic read-only tiles are not clickable
+      // ask renders its tiles as a sibling of the question row, so the container may carry its
+      // own data-qid; otherwise the tiles sit inside the question form and closest() finds it.
+      const qid = container.dataset.qid;
+      const form = qid ? root.querySelector(`[data-qid="${qid}"]`) : container.closest('[data-qid]');
+      if (!form) return;
+      const value = tile.dataset.value;
+      const chosen = container.dataset.chosen;
+      const radios = [...form.querySelectorAll('input[type=radio]')];
+      if (chosen === value) {
+        tile.classList.remove('chosen');
+        container.removeAttribute('data-chosen');
+        radios.forEach((r) => { r.checked = false; });
+      } else {
+        container.querySelectorAll('.sc-tile').forEach((x) => x.classList.remove('chosen'));
+        tile.classList.add('chosen');
+        container.dataset.chosen = value;
+        radios.forEach((r) => { r.checked = r.value === value; });
+      }
+      form.querySelectorAll('.sc-err').forEach((e) => { e.textContent = ''; });
+      form.querySelectorAll('input,textarea').forEach((i) => i.removeAttribute('aria-invalid'));
+      update();
+    };
     const onClick = (e) => {
-      const t = e.target.closest('button');
+      const t = e.target.closest('button, .sc-tile');
       if (!t) return;
+      if (t.classList.contains('sc-tile')) { toggleTile(t); return; }
       if (t.dataset.mv) {
         const row = t.closest('.sc-rk');
         const d = t.dataset.mv;
