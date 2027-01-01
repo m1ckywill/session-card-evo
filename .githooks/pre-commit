@@ -1,0 +1,15 @@
+#!/usr/bin/env sh
+# Run the JS test suites before each commit. Enable with:
+#   git config core.hooksPath .githooks
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+
+# Skip cleanly on branches with no JS tests (the glob stays literal if absent).
+set -- tests/*.test.js
+if [ ! -e "$1" ]; then
+	echo "pre-commit: no tests/*.test.js found; skipping test suite."
+	exit 0
+fi
+
+exec node --test "$@"

@@ -141,6 +141,7 @@ The renderer is pinned to a version tag, with an integrity hash. Widgets can onl
 
 ## Developing
 
+- **Pre-commit tests:** Enable the repo's test hook once per clone with `git config core.hooksPath .githooks`. Before each commit it runs `node --test tests/*.test.js` from the repo root, and skips with a note when no `tests/*.test.js` files exist.
 - `gallery/index.html` renders every example in `gallery/examples.js`, with buttons for dark mode and phone width. Serve the repo with any static server (`python3 -m http.server`) and open `/gallery/`. `?only=N` shows a single example with no page around it; the README images are taken that way.
 - **To release:**
   1. Change `renderer.js` and bump `VERSION`.
