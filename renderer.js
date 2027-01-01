@@ -142,14 +142,16 @@
   // Questions are numbered across the card so the user can answer "1a, 2 yes" in chat.
   const qnum = (ctx, bump) => { if (bump) ctx.n = (ctx.n || 0) + 1; return bump ? String(ctx.n) : ''; };
 
+  const buttonHtml = (b, cls = '') => {
+    if (typeof b === 'string') b = { label: b, send: b };
+    if (b.copy) return `<button type="button" data-copy="${esc(b.copy)}">${esc(b.label || 'Copy')}</button>`;
+    return `<button type="button" class="${b.primary ? 'sc-pri you ' : ''}${cls}" data-p="${esc(b.send || b.label)}" title="Puts this in your message box">${esc(b.label)}</button>`;
+  };
+
   // Blocks render read-only by default; questions are numbered so the user can answer in chat.
-  // When spec.interactive === true, generic buttons and copy controls are restored.
+  // When spec.interactive === true, pre-v3 interactive forms and generic controls are restored.
   function renderBlocks(spec, ctx, interactive) {
-    const button = interactive ? (b, cls = '') => {
-      if (typeof b === 'string') b = { label: b, send: b };
-      if (b.copy) return `<button type="button" data-copy="${esc(b.copy)}">${esc(b.label || 'Copy')}</button>`;
-      return `<button type="button" class="${b.primary ? 'sc-pri you ' : ''}${cls}" data-p="${esc(b.send || b.label)}" title="Puts this in your message box">${esc(b.label)}</button>`;
-    } : () => '';
+    const button = interactive ? buttonHtml : () => '';
     const B = {
       banner(b) {
         const s = derive(arr(spec.blocks), st(b.state, 'you'));
@@ -261,6 +263,14 @@
       actions: (b) => (interactive ? `<div class="sc-act">${arr(b.buttons).map((x) => button(x)).join('')}</div>` : ''),
 
       decide(b) {
+        if (interactive) {
+          const id = ctx.q({ kind: 'radio', label: b.q || b.title, req: b.required !== false, other: !!b.other });
+          const opts = arr(b.options).map((o) => {
+            if (typeof o === 'string') o = { label: o };
+            return `<label class="sc-opt"><input type="radio" name="${id}" value="${esc(o.value || o.label)}"${o.rec ? ' data-rec checked' : ''}><span><b>${md(o.label)}</b>${o.rec ? ' <span class="sc-pill you">Recommended</span>' : ''}${o.why ? `<br>${md(o.why)}` : ''}</span></label>`;
+          }).join('');
+          return `<div class="sc-box sc-form ${st(b.state, 'you')} sc-hot" data-qid="${id}"><div class="sc-qt">${icon(b.icon || 'arrows-split')}${md(b.title)}</div>${opts}${b.other ? `<input class="sc-in" placeholder="${esc(b.otherPlaceholder || 'Anything to add (optional)')}">` : ''}<div class="sc-err"></div></div>`;
+        }
         const n = qnum(ctx, true);
         const opts = arr(b.options).map((o, i) => {
           if (typeof o === 'string') o = { label: o };
@@ -271,16 +281,36 @@
         return `<div class="sc-q you"><div class="sc-qt"><span class="sc-qn">${n}</span>${md(b.title)}</div>${opts}<div class="sc-hint">Reply “${n}${rec >= 0 ? String.fromCharCode(97 + rec) : 'a'}”${b.other ? ', or say what you want instead' : ''}.</div></div>`;
       },
       ask(b) {
+        if (interactive) {
+          const choices = arr(b.choices).length ? b.choices : ['Yes', 'No', 'Later'];
+          const cls = arr(b.classes).length ? b.classes : ['done', 'stop', 'idle', 'next'];
+          return `<div class="sc-rows sc-form">${arr(b.questions).map((q) => {
+            const id = ctx.q({ kind: 'radio', label: q.q || q.text, req: !!q.required });
+            const seg = choices.map((c, i) => {
+              const rec = q.rec && String(q.rec).toLowerCase() === String(c).toLowerCase();
+              return `<label class="${cls[i % 4]}"><input type="radio" name="${id}" value="${esc(String(c).toLowerCase())}"${rec ? ' data-rec checked' : ''}>${esc(c)}</label>`;
+            }).join('');
+            return `<div class="sc-row ${st(q.state, 'you')}" data-qid="${id}"><span class="sc-tx">${md(q.text)}${cost(q)}</span><span class="sc-seg">${seg}</span><div class="sc-err" style="flex-basis:100%"></div></div>`;
+          }).join('')}</div>`;
+        }
         return `<div class="sc-q you">${arr(b.questions).map((q) => {
           const n = qnum(ctx, true);
           return `<div class="sc-ql"><span class="sc-qn">${n}</span><span>${md(q.text)}${q.rec ? ` <span class="sc-ow2">suggested: ${esc(q.rec)}</span>` : ''}</span></div>`;
         }).join('')}<div class="sc-hint">Reply with ${arr(b.choices).length ? esc(b.choices.join(' / ').toLowerCase()) : 'yes / no / later'} for each, or just “ok” to take the suggestions.</div></div>`;
       },
       reply(b) {
+        if (interactive) {
+          const id = ctx.q({ kind: 'text', label: b.q || b.title, min: b.min || 0, msg: b.minMessage, req: !!(b.required || b.min) });
+          return `<div class="sc-box sc-form ${st(b.state, 'you')} sc-hot" data-qid="${id}"><div class="sc-qt">${icon(b.icon || 'message')}${md(b.title)}</div><textarea class="sc-in" rows="${b.rows || 3}" placeholder="${esc(b.placeholder || '')}" aria-label="${esc(b.title)}"></textarea><div class="sc-err"></div></div>`;
+        }
         const n = qnum(ctx, true);
         return `<div class="sc-q you"><div class="sc-qt"><span class="sc-qn">${n}</span>${md(b.title)}</div>${b.placeholder ? `<div class="sc-hint">For example: ${md(b.placeholder)}</div>` : ''}</div>`;
       },
       approve(b) {
+        if (interactive) {
+          const id = ctx.q({ kind: 'approve', label: b.q || b.title, req: true });
+          return `<div class="sc-box sc-form ${st(b.state, 'you')} sc-hot" data-qid="${id}"><div class="sc-qt">${icon(b.icon || 'file-check')}${md(b.title)}</div>${b.text ? `<div class="sc-li" style="margin-bottom:10px">${md(b.text)}</div>` : ''}<span class="sc-seg"><label class="done"><input type="radio" name="${id}" value="approved"${b.preselect ? ' data-rec checked' : ''}>Approve</label><label class="you"><input type="radio" name="${id}" value="approved with a change">With a tweak</label><label class="stop"><input type="radio" name="${id}" value="rejected">No</label></span><div data-when="approved with a change" hidden><input class="sc-in" placeholder="${esc(b.tweakPlaceholder || 'Change…')}"></div><div class="sc-err"></div></div>`;
+        }
         const n = qnum(ctx, true);
         return `<div class="sc-q you"><div class="sc-qt"><span class="sc-qn">${n}</span>${md(b.title)}</div>${b.text ? `<div class="sc-li">${md(b.text)}</div>` : ''}<div class="sc-hint">Reply approve, approve with a change, or no.</div></div>`;
       },
@@ -497,7 +527,15 @@
       const s = ban ? derive(blocks, st(ban.state, 'you')) : 'idle';
       head = `<div class="sc-hd ${s}"><span class="sc-dot"></span>${ban ? stateWord(s, ban.title) : ''}<span class="sc-tt">${md(spec.title)}</span>${spec.project ? `<span class="sc-proj">${esc(spec.project)}</span>` : ''}${ban ? `<span class="sc-hm">${md(ban.sub || load(blocks))}</span>` : ''}</div>${spec.about ? `<div class="sc-ab">${md(spec.about)}</div>` : ''}`;
     }
-    const body = renderBlocks(head && ban ? { ...spec, blocks: blocks.filter((_, i) => i !== bi) } : spec, ctx, interactive);
+    let body = renderBlocks(head && ban ? { ...spec, blocks: blocks.filter((_, i) => i !== bi) } : spec, ctx, interactive);
+    if (interactive && ctx.qs.length) {
+      const send = spec.send || {};
+      const goName = `sc${uid}go`;
+      const goChoice = send.go && send.alt
+        ? `<div class="sc-goline">Then: <span class="sc-seg"><label class="you"><input type="radio" name="${goName}" data-go value="${esc(send.go)}" checked>${esc(send.go)}</label><label class="idle"><input type="radio" name="${goName}" data-go value="${esc(send.alt)}">${esc(send.alt)}</label></span></div>`
+        : send.go ? `<div class="sc-goline">Ends with “${md(send.go)}”</div>` : '';
+      body += `${goChoice}<div class="sc-act"><button type="button" class="sc-go you" data-send title="Puts your answers in your message box; press Enter to send">${esc(send.label || 'Put in my reply')}</button><button type="button" class="sc-link" data-reset>Reset to defaults</button>${arr(send.buttons).map((x) => buttonHtml(x)).join('')}</div><details class="sc-pv"><summary>Message preview<span class="sc-sh"></span></summary><div class="sc-prev" aria-live="polite"></div></details>`;
+    }
     const html = head ? head + (body ? `<div class="sc-body">${body}</div>` : '') : body;
     root.classList.add('sc');
     // The host only gives us theme variables, so read the text colour: light text means a dark screen.
