@@ -9,6 +9,8 @@ const {
   htmlNotMatch,
   valueEquals,
   countMatches,
+  assertNoControls,
+  assertOrder,
 } = require('./helpers/assert-html');
 const {
   yourTurn,
@@ -23,18 +25,6 @@ const {
   quickAnswer,
   longListsFold,
 } = require('./fixtures');
-
-function assertOrder(html, parts, label = 'rendered HTML') {
-  let position = 0;
-  for (const part of parts) {
-    const index = html.indexOf(part, position);
-    assert.ok(
-      index !== -1,
-      `${label} should include ${JSON.stringify(part)} after index ${position}\n--- rendered HTML ---\n${html}`,
-    );
-    position = index + part.length;
-  }
-}
 
 // --- Plain-text fallback: SessionCard.text(spec) ---
 
@@ -248,6 +238,7 @@ test('text handles empty, missing, primitive and wrapped block shapes safely', (
     ['null blocks', () => env.SessionCard.text({ blocks: null })],
     ['undefined blocks', () => env.SessionCard.text({ blocks: undefined })],
     ['unsupported blocks', () => env.SessionCard.text({ blocks: [{ type: 'meta', text: 'x' }, { type: 'actions' }] })],
+    ['unknown and action blocks', () => env.SessionCard.text({ blocks: [{ type: 'unknown' }, { type: 'actions' }] })],
     ['string blocks', () => env.SessionCard.text({ blocks: 'nope' })],
     ['number blocks', () => env.SessionCard.text({ blocks: 42 })],
     ['primitive spec', () => env.SessionCard.text('')],
@@ -282,9 +273,24 @@ test('text tolerates missing optional block fields', () => {
   }
 });
 
-test('text throws on null block entries while render ignores them', () => {
+test('text pins literal undefined output for a missing step title or note text (known limitation)', () => {
   const env = createRendererEnv();
 
+  // Ticket #9 asks missing optional fields to degrade gracefully. The shipped renderer
+  // interpolates these fields directly, so it emits the literal text "undefined".
+  // Pin that behavior as a known limitation rather than treating it as desired output.
+  assert.equal(env.SessionCard.text({ blocks: [{ type: 'step', title: 'Step' }] }), '🟠 Step');
+  assert.equal(env.SessionCard.text({ blocks: [{ type: 'step' }] }), '🟠 undefined');
+  assert.equal(env.SessionCard.text({ blocks: [{ type: 'note', text: 'Note' }] }), '🔴 Note');
+  assert.equal(env.SessionCard.text({ blocks: [{ type: 'note' }] }), '🔴 undefined');
+});
+
+test('text throws on null block entries (known renderer limitation; render ignores them)', () => {
+  const env = createRendererEnv();
+
+  // Ticket #9 also asks malformed specs to degrade gracefully in text(). The shipped
+  // renderer lacks a falsy-block guard in text() (render() has one). This pins the
+  // current throw as a known limitation, not a desired feature.
   assert.throws(() => env.SessionCard.text({ blocks: [null] }), { name: 'TypeError' });
   assert.throws(() => env.SessionCard.text({ blocks: [undefined] }), { name: 'TypeError' });
 
@@ -323,7 +329,7 @@ test('E2E your-turn card: header, ordered body, removed banner, ignored actions 
   htmlIncludes(html, 'Safe to ignore:');
   htmlExcludes(html, 'Tested it, ship it');
   htmlExcludes(html, 'Help me decide');
-  htmlNotMatch(html, /<button\b|<input\b/i);
+  assertNoControls(html);
 
   const fallback = env.SessionCard.text(yourTurn);
   assert.equal(
@@ -371,29 +377,30 @@ test('E2E waiting-on-go card: explicit sub load and done/next lanes in both path
   );
 });
 
-test('E2E blocked card: stop state, stop lane, done summary and note', () => {
+test('E2E blocked card: stop lane and cmd, with cmd forcing the rendered banner to you', () => {
   const env = createRendererEnv();
   const html = env.renderHtml(blocked, { id: 'blocked' });
 
+  // Documented blocked shape is banner -> lanes (stop item) -> cmd. Because cmd is in
+  // YOU_BLOCKS, the rendered banner derives to you ("Your turn") while text() keeps
+  // the declared stop state; cmd also counts as one thing in the calculated load.
   htmlIncludes(
     html,
-    '<div class="sc-hd stop"><span class="sc-dot"></span><span class="sc-st">Blocked</span><span class="sc-tt">Venue scraper</span><span class="sc-proj">whats-on</span><span class="sc-hm">Nothing needs you</span></div>',
+    '<div class="sc-hd you"><span class="sc-dot"></span><span class="sc-st">Your turn</span><span class="sc-tt">Venue scraper</span><span class="sc-proj">whats-on</span><span class="sc-hm">1 thing</span></div>',
   );
   htmlIncludes(html, '<div class="sc-ab">Adding Eventbrite listings to the Illawarra events index.</div>');
-  assertOrder(html, ['class="sc-body"', 'class="sc-ln stop"', 'class="sc-sums"', 'class="sc-note stop"']);
+  assertOrder(html, ['class="sc-body"', 'class="sc-ln stop"', 'class="sc-cmd"']);
   valueEquals(countMatches(html, /class="sc-hd /g), 1, html, 'banner header count');
   htmlIncludes(html, 'Eventbrite API key');
-  htmlIncludes(html, 'Ask for the Eventbrite key before retrying.');
+  htmlIncludes(html, '<div class="sc-cmd"><code>wrangler secret put EVENTBRITE_API_KEY</code></div>');
+  htmlExcludes(html, 'sc-note');
+  assertNoControls(html);
 
   assert.equal(
     env.SessionCard.text(blocked),
     [
       '🔴 Blocked',
       '🔴 Eventbrite API key missing in the Worker secrets',
-      '🟢 Scraper for 3 venues',
-      '🟢 Dedup by date and venue',
-      '🟢 Tests pass',
-      '🔴 Ask for the Eventbrite key before retrying.',
     ].join('\n'),
   );
 });
@@ -461,12 +468,16 @@ test('E2E questions card: numbered read-only questions and empty fallback', () =
   htmlExcludes(html, 'sc-hd');
   htmlExcludes(html, 'sc-tt');
   htmlExcludes(html, 'sc-body');
+  assert.deepEqual(
+    [...html.matchAll(/<span class="sc-qn">(\d+)<\/span>/g)].map((match) => match[1]),
+    ['1', '2', '3', '4'],
+  );
   valueEquals(countMatches(html, /class="sc-q you"/g), 3, html, 'question block count');
   htmlIncludes(html, '<div class="sc-qt"><span class="sc-qn">1</span>Should “UI,” work on the planning page?</div>');
   htmlIncludes(html, '<span class="sc-qn">2</span><span>Publish the APK now?');
   htmlIncludes(html, '<span class="sc-qn">3</span><span>Update CLAUDE.md?');
   htmlIncludes(html, '<div class="sc-qt"><span class="sc-qn">4</span>Voice replies with ElevenLabs, text fallback</div>');
-  htmlNotMatch(html, /<button\b|<input\b/i);
+  assertNoControls(html);
 
   assert.equal(env.SessionCard.text(questions), '');
 });
@@ -572,7 +583,7 @@ test('E2E report and reorder card: report step, rank and reply render in order',
   htmlIncludes(html, '<span class="sc-qn">1</span>What first?');
   htmlIncludes(html, '<span class="sc-qn">2</span>Anything else?');
   htmlIncludes(html, 'For example: Optional');
-  htmlNotMatch(html, /<button\b|<input\b/i);
+  assertNoControls(html);
 
   assert.equal(env.SessionCard.text(reportAndReorder), '🟠 Try the voice button');
 });
@@ -668,7 +679,7 @@ test('E2E missing optional fields and malformed specs degrade where supported in
   htmlIncludes(html, '<div class="sc-note stop">');
   htmlIncludes(html, '<div class="sc-step you">');
   valueEquals(countMatches(html, /class="sc-hd /g), 1, html, 'banner count');
-  htmlNotMatch(html, /<button\b|<input\b/i);
+  assertNoControls(html);
 
   assert.equal(
     env.SessionCard.text({ blocks: safeBlocks }),

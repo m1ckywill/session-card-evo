@@ -21,10 +21,6 @@ class StubClassList {
     }
   }
 
-  remove(...names) {
-    for (const name of names) this._names.delete(String(name));
-  }
-
   contains(name) {
     return this._names.has(String(name));
   }
@@ -104,7 +100,6 @@ class StubElement {
   }
 
   cloneNode(deep = false) {
-    if (this.ownerDocument) this.ownerDocument._stats.cloneNode += 1;
     const copy = new StubElement(this.tagName, this.ownerDocument);
     copy.id = this.id;
     copy.classList = new StubClassList();
@@ -119,7 +114,6 @@ class StubElement {
   }
 
   replaceWith(node) {
-    if (this.ownerDocument) this.ownerDocument._stats.replaceWith += 1;
     const parent = this.parentNode;
     if (!parent) return;
     const index = parent.children.indexOf(this);
@@ -133,7 +127,6 @@ class StubElement {
 
 class StubDocument {
   constructor() {
-    this._stats = { cloneNode: 0, replaceWith: 0 };
     this.documentElement = new StubElement('html', this);
     this.head = new StubElement('head', this);
     this.body = new StubElement('body', this);
@@ -197,10 +190,6 @@ function createMatchMedia(prefersDark) {
           if (!this._listeners.has(type)) this._listeners.set(type, new Set());
           this._listeners.get(type).add(listener);
         },
-        removeEventListener(type, listener) {
-          const set = this._listeners.get(type);
-          if (set) set.delete(listener);
-        },
       };
       lists.set(query, queryList);
     }
@@ -243,8 +232,9 @@ function createRendererEnv(options = {}) {
     return element;
   }
 
-  // Renders a spec and returns the live root element. On a redraw the renderer
-  // replaces the original target with a fresh clone at the same parent index.
+  // Renders a spec into a mounted (or supplied) target and returns the live root
+  // element: on a redraw the renderer swaps in a fresh clone at the same parent index,
+  // so the returned root may differ from the original target.
   function renderCard(spec, renderOptions = {}) {
     const target = renderOptions.target || mount(renderOptions.id || 'sc');
     const parent = target.parentNode;

@@ -37,6 +37,25 @@ function headerLoad(html) {
   return match ? match[1] : null;
 }
 
+// Every v3 card is information-only: no buttons, inputs or form controls are emitted.
+const CONTROL_TAG = /<(?:button|input|textarea|select|option|label|form)\b/i;
+
+function assertNoControls(html, label = 'rendered HTML') {
+  htmlNotMatch(html, CONTROL_TAG, label);
+}
+
+function assertOrder(html, parts, label = 'rendered HTML') {
+  let position = 0;
+  for (const part of parts) {
+    const index = html.indexOf(part, position);
+    assert.ok(
+      index !== -1,
+      `${label} should include ${JSON.stringify(part)} after index ${position}${show(html)}`,
+    );
+    position = index + part.length;
+  }
+}
+
 module.exports = {
   htmlIncludes,
   htmlExcludes,
@@ -45,4 +64,6 @@ module.exports = {
   valueEquals,
   countMatches,
   headerLoad,
+  assertNoControls,
+  assertOrder,
 };

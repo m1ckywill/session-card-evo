@@ -8,6 +8,9 @@ const {
   htmlExcludes,
   htmlNotMatch,
   countMatches,
+  valueEquals,
+  assertNoControls,
+  assertOrder,
 } = require('./helpers/assert-html');
 const {
   progressTrack,
@@ -45,7 +48,7 @@ test('step renders title, default label, checks, cost and effort with markdown',
   );
 });
 
-test('step supports states, custom escaped label, report hint and minimal fields', () => {
+test('step supports states, custom escaped label and report hint', () => {
   const env = createRendererEnv();
 
   const states = [
@@ -55,7 +58,6 @@ test('step supports states, custom escaped label, report hint and minimal fields
     ['stop', 'stop'],
     ['idle', 'idle'],
     ['bogus', 'you'],
-    [undefined, 'you'],
   ];
   states.forEach(([state, expected], index) => {
     const html = env.renderHtml({ blocks: [{ type: 'step', state }] }, { id: `step-state-${index}` });
@@ -78,13 +80,6 @@ test('step supports states, custom escaped label, report hint and minimal fields
   htmlIncludes(custom, '<div class="sc-big">Do <b>this</b> &amp; &lt;that&gt;</div>');
   htmlIncludes(custom, '<div class="sc-ck"><span class="sc-box2" aria-hidden="true"></span>one</div>');
   htmlIncludes(custom, '<div class="sc-hint">Reply with what worked, what broke and what you didn\'t try.</div>');
-
-  const minimal = env.renderHtml({ blocks: [{ type: 'step' }] }, { id: 'step-minimal' });
-  assert.equal(
-    minimal,
-    '<div class="sc-step you"><span class="sc-pill">Your one next step</span><div class="sc-big"></div></div>',
-  );
-  htmlExcludes(minimal, 'sc-hint');
 });
 
 test('step report hint does not consume question numbering', () => {
@@ -135,7 +130,7 @@ test('track renders every state with its icon and defaults unknown states to idl
   );
 });
 
-test('track handles markdown, missing labels and empty or missing stages', () => {
+test('track handles markdown, missing labels and an empty stage list', () => {
   const env = createRendererEnv();
 
   const marked = env.renderHtml({
@@ -147,7 +142,6 @@ test('track handles markdown, missing labels and empty or missing stages', () =>
   htmlIncludes(marked, '<div class="you"><i class="sc-dot2"><i class="ti ti-user" aria-hidden="true"></i></i><b>Long</b> stage &amp; &lt;x&gt;</div>');
   htmlIncludes(marked, '<div class="idle"><i class="sc-dot2"></i></div>');
 
-  assert.equal(env.renderHtml({ blocks: [{ type: 'track' }] }, { id: 'track-missing' }), '<div class="sc-trk"></div>');
   assert.equal(env.renderHtml({ blocks: [{ type: 'track', stages: [] }] }, { id: 'track-empty' }), '<div class="sc-trk"></div>');
 });
 
@@ -188,9 +182,8 @@ test('tiles renders states, markdown labels, escaped values and missing fields',
   );
 });
 
-test('tiles handles empty or missing arrays', () => {
+test('tiles handles an explicit empty array', () => {
   const env = createRendererEnv();
-  assert.equal(env.renderHtml({ blocks: [{ type: 'tiles' }] }, { id: 'tiles-missing' }), '<div class="sc-tiles"></div>');
   assert.equal(env.renderHtml({ blocks: [{ type: 'tiles', tiles: [] }] }, { id: 'tiles-empty' }), '<div class="sc-tiles"></div>');
 });
 
@@ -250,9 +243,8 @@ test('rows handles markdown, custom tags, hot overrides, cost, ignored buttons a
   htmlIncludes(html, '<div class="sc-row idle"><span class="sc-tag">Later</span><span class="sc-tx"></span></div>');
   htmlExcludes(html, 'Ship it');
   htmlExcludes(html, 'Again');
-  htmlNotMatch(html, /<button\b|<input\b/i);
+  assertNoControls(html);
 
-  assert.equal(env.renderHtml({ blocks: [{ type: 'rows' }] }, { id: 'rows-missing' }), '<div class="sc-rows"></div>');
   assert.equal(env.renderHtml({ blocks: [{ type: 'rows', rows: [] }] }, { id: 'rows-empty' }), '<div class="sc-rows"></div>');
 });
 
@@ -323,11 +315,6 @@ test('git covers clean, unmerged, missing base, dirtyState fallback and absent f
     blocks: [{ type: 'git', ahead: 0, behind: 0 }],
   }, { id: 'git-absent' });
   assert.equal(absent, '<div><div class="sc-chips" style="gap:6px"></div></div>');
-
-  assert.equal(
-    env.renderHtml({ blocks: [{ type: 'git' }] }, { id: 'git-empty' }),
-    '<div><div class="sc-chips" style="gap:6px"></div></div>',
-  );
 });
 
 test('git escapes branch and worktree text and leaves branch markdown literal', () => {
@@ -386,15 +373,8 @@ test('pr renders state, number, title, status and meta with icons and fallbacks'
     + '</div>');
 });
 
-test('pr falls back to next/Open defaults and handles missing number, empty meta and escaping', () => {
+test('pr handles empty meta, invalid state and escaping', () => {
   const env = createRendererEnv();
-
-  const minimal = env.renderHtml({ blocks: [{ type: 'pr' }] }, { id: 'pr-minimal' });
-  assert.equal(
-    minimal,
-    '<div class="sc-box next" style="border-color:var(--l)"><div class="sc-pr-h"><i class="ti ti-git-pull-request" aria-hidden="true"></i><code>#</code><b></b><span class="sc-pill">Open</span></div></div>',
-  );
-  htmlExcludes(minimal, 'sc-pr-m');
 
   const emptyMeta = env.renderHtml({
     blocks: [{ type: 'pr', state: 'bogus', number: 7, title: 'T', status: 'Draft', meta: [] }],
@@ -450,7 +430,7 @@ test('checks renders title, all states, icons, scope and evidence', () => {
   htmlIncludes(html, '<div class="idle"><i class="ti ti-circle-dashed" aria-hidden="true"></i><span><b>Missing state</b></span></div>');
 });
 
-test('checks handles markdown, missing title/fields and empty rows', () => {
+test('checks handles markdown, missing title/fields and an empty row list', () => {
   const env = createRendererEnv();
 
   const marked = env.renderHtml({
@@ -473,7 +453,6 @@ test('checks handles markdown, missing title/fields and empty rows', () => {
   htmlExcludes(noTitle, '<div class="idle"><b>');
   htmlIncludes(noTitle, '<div class="done"><i class="ti ti-circle-check" aria-hidden="true"></i><span><b>Only row</b></span></div>');
 
-  assert.equal(env.renderHtml({ blocks: [{ type: 'checks' }] }, { id: 'checks-missing' }), '<div class="sc-rows sc-ver"></div>');
   assert.equal(env.renderHtml({ blocks: [{ type: 'checks', rows: [] }] }, { id: 'checks-empty' }), '<div class="sc-rows sc-ver"></div>');
 });
 
@@ -510,7 +489,7 @@ test('proof maps grades to classes and display labels', () => {
   );
 });
 
-test('proof handles unknown or uppercase grades, markdown, how and missing fields', () => {
+test('proof handles unknown or uppercase grades, markdown, how, missing fields and an empty row list', () => {
   const env = createRendererEnv();
 
   const html = env.renderHtml({
@@ -530,7 +509,6 @@ test('proof handles unknown or uppercase grades, markdown, how and missing field
   htmlIncludes(html, '<div><span class="sc-tag done">Tested</span><span><b>Bold</b> &amp; &lt;x&gt;</span><span class="sc-meta"><b>ran</b> on emulator</span></div>');
   htmlIncludes(html, '<div><span class="sc-tag idle">Unchecked</span><span></span></div>');
 
-  assert.equal(env.renderHtml({ blocks: [{ type: 'proof' }] }, { id: 'proof-missing' }), '<div class="sc-proof"></div>');
   assert.equal(env.renderHtml({ blocks: [{ type: 'proof', rows: [] }] }, { id: 'proof-empty' }), '<div class="sc-proof"></div>');
 });
 
@@ -563,7 +541,6 @@ test('env renders state, optional fields and missing-field omissions', () => {
   htmlIncludes(html, '<div class="next"><b>No optional</b></div>');
   htmlIncludes(html, '<div class="stop"><b></b></div>');
 
-  assert.equal(env.renderHtml({ blocks: [{ type: 'env' }] }, { id: 'env-missing' }), '<div class="sc-env"></div>');
   assert.equal(env.renderHtml({ blocks: [{ type: 'env', envs: [] }] }, { id: 'env-empty' }), '<div class="sc-env"></div>');
 });
 
@@ -633,7 +610,6 @@ test('diff escapes paths, handles zero/malformed counts, meta and empty files', 
   }, { id: 'diff-no-meta' });
   htmlExcludes(noMeta, 'sc-meta');
 
-  assert.equal(env.renderHtml({ blocks: [{ type: 'diff' }] }, { id: 'diff-missing' }), '<div><div class="sc-diff"></div></div>');
   assert.equal(env.renderHtml({ blocks: [{ type: 'diff', files: [] }] }, { id: 'diff-empty' }), '<div><div class="sc-diff"></div></div>');
 });
 
@@ -665,7 +641,8 @@ test('risk defaults to you and renders title, items, rollback and no copy button
       + '<div class="sc-cmd" style="margin-top:10px"><code>git revert &lt;db4d737&gt; &amp; **nothing**</code></div>'
       + '</div>',
   );
-  htmlNotMatch(html, /<button\b|<input\b|copy/i);
+  htmlNotMatch(html, /copy/i, 'risk rollback');
+  assertNoControls(html);
 });
 
 test('risk handles irreversible, explicit states, custom title and missing fields', () => {
@@ -704,17 +681,18 @@ test('risk shows six items unfolded and folds the rest', () => {
     blocks: [{ type: 'risk', items: Array.from({ length: 6 }, (_, i) => `item ${i + 1}`) }],
   }, { id: 'risk-six' });
   htmlExcludes(six, 'sc-fold');
-  assert.equal(countMatches(six, /<div class="sc-li">/g), 6);
+  valueEquals(countMatches(six, /<div class="sc-li">/g), 6, six, 'six unfolded items');
 
   const seven = env.renderHtml({
     blocks: [{ type: 'risk', items: Array.from({ length: 7 }, (_, i) => `item ${i + 1}`) }],
   }, { id: 'risk-seven' });
   htmlIncludes(seven, '<details class="sc-fold"><summary>1 more<span class="sc-sh"></span></summary>');
-  assert.equal(countMatches(seven, /<div class="sc-li">/g), 7);
-  const foldIndex = seven.indexOf('<details class="sc-fold">');
-  const sixthIndex = seven.indexOf('<div class="sc-li"><span>item 6</span></div>');
-  const seventhIndex = seven.indexOf('<div class="sc-li"><span>item 7</span></div>');
-  assert.ok(sixthIndex !== -1 && seventhIndex !== -1 && sixthIndex < foldIndex && foldIndex < seventhIndex);
+  valueEquals(countMatches(seven, /<div class="sc-li">/g), 7, seven, 'seven items including fold');
+  assertOrder(seven, [
+    '<div class="sc-li"><span>item 6</span></div>',
+    '<details class="sc-fold">',
+    '<div class="sc-li"><span>item 7</span></div>',
+  ], 'risk fold placement');
 
   const eight = env.renderHtml({
     blocks: [{
@@ -723,7 +701,7 @@ test('risk shows six items unfolded and folds the rest', () => {
     }],
   }, { id: 'risk-eight' });
   htmlIncludes(eight, '<details class="sc-fold"><summary>2 more<span class="sc-sh"></span></summary>');
-  assert.equal(countMatches(eight, /<div class="sc-li">/g), 8);
+  valueEquals(countMatches(eight, /<div class="sc-li">/g), 8, eight, 'eight items including fold');
 });
 
 // ---------------------------------------------------------------------------
@@ -740,18 +718,14 @@ test('cmd renders read-only escaped code with no copy button', () => {
     html,
     '<div class="sc-cmd"><code>echo &quot;**not bold**&quot; &lt;tag&gt; &amp; &#39;q&#39;</code></div>',
   );
-  htmlNotMatch(html, /<button\b|<input\b|copy/i);
+  htmlNotMatch(html, /copy/i, 'cmd block');
+  assertNoControls(html);
 
   const longCommand = 'find . -name "*.ts" -not -path "./node_modules/*" | xargs grep -n "TODO" | head -50';
   const longHtml = env.renderHtml({ blocks: [{ type: 'cmd', cmd: longCommand }] }, { id: 'cmd-long' });
   assert.equal(
     longHtml,
     `<div class="sc-cmd"><code>${longCommand.replace(/"/g, '&quot;')}</code></div>`,
-  );
-
-  assert.equal(
-    env.renderHtml({ blocks: [{ type: 'cmd' }] }, { id: 'cmd-missing' }),
-    '<div class="sc-cmd"><code></code></div>',
   );
 });
 
@@ -779,7 +753,7 @@ test('workflow blocks with only a type render safe defaults', () => {
   cases.forEach(([type, expected], index) => {
     const html = env.renderHtml({ blocks: [{ type }] }, { id: `minimal-${type}-${index}` });
     assert.equal(html, expected, `minimal ${type}`);
-    htmlNotMatch(html, /<button\b|<input\b/i, `minimal ${type}`);
+    assertNoControls(html, `minimal ${type}`);
   });
 });
 
@@ -799,7 +773,7 @@ test('malformed entries around workflow blocks are ignored safely', () => {
   htmlIncludes(html, '<div class="sc-cmd"><code>echo hi</code></div>');
   htmlIncludes(html, '<div class="sc-tiles"></div>');
   htmlExcludes(html, 'bogus');
-  htmlNotMatch(html, /<button\b|<input\b/i);
+  assertNoControls(html);
 });
 
 test('single-object list fields normalize to one entry', () => {
@@ -818,6 +792,50 @@ test('single-object list fields normalize to one entry', () => {
   cases.forEach(([type, fields, expected], index) => {
     const html = env.renderHtml({ blocks: [{ type, ...fields }] }, { id: `single-${type}-${index}` });
     htmlIncludes(html, expected, `single-object ${type}`);
+  });
+});
+
+test('malformed null nested entries in workflow list fields throw in the current renderer (known limitation)', () => {
+  const env = createRendererEnv();
+  const cases = [
+    ['step checks', { type: 'step', checks: [null] }],
+    ['track stages', { type: 'track', stages: [null] }],
+    ['tiles tiles', { type: 'tiles', tiles: [null] }],
+    ['rows rows', { type: 'rows', rows: [null] }],
+    ['checks rows', { type: 'checks', rows: [null] }],
+    ['proof rows', { type: 'proof', rows: [null] }],
+    ['env envs', { type: 'env', envs: [null] }],
+    ['diff files', { type: 'diff', files: [null] }],
+    ['risk items', { type: 'risk', items: [null] }],
+  ];
+
+  cases.forEach(([label, block], index) => {
+    // Ticket #9 asks malformed specs to degrade gracefully, but the shipped renderer
+    // dereferences nested entries without a guard. Pin the throw as current behavior.
+    assert.throws(
+      () => env.renderCard({ blocks: [block] }, { id: `malformed-workflow-${index}` }),
+      { name: 'TypeError' },
+      `${label}: current renderer throws on a null nested entry (known limitation)`,
+    );
+  });
+});
+
+test('primitive malformed nested entries in workflow list fields render empty/default fields', () => {
+  const env = createRendererEnv();
+  const cases = [
+    ['step checks', { type: 'step', checks: [42] }, '<div class="sc-step you"><span class="sc-pill">Your one next step</span><div class="sc-big"></div><div class="sc-ck"><span class="sc-box2" aria-hidden="true"></span>42</div></div>'],
+    ['track stages', { type: 'track', stages: ['x'] }, '<div class="sc-trk"><div class="idle"><i class="sc-dot2"></i></div></div>'],
+    ['tiles tiles', { type: 'tiles', tiles: [42] }, '<div class="sc-tiles"><div class="sc-tile idle"><strong></strong></div></div>'],
+    ['rows rows', { type: 'rows', rows: [42] }, '<div class="sc-rows"><div class="sc-row idle"><span class="sc-tag">Later</span><span class="sc-tx"></span></div></div>'],
+    ['checks rows', { type: 'checks', rows: [42] }, '<div class="sc-rows sc-ver"><div class="idle"><i class="ti ti-circle-dashed" aria-hidden="true"></i><span><b></b></span></div></div>'],
+    ['proof rows', { type: 'proof', rows: [42] }, '<div class="sc-proof"><div><span class="sc-tag idle">Unchecked</span><span></span></div></div>'],
+    ['env envs', { type: 'env', envs: [42] }, '<div class="sc-env"><div class="idle"><b></b></div></div>'],
+    ['diff files', { type: 'diff', files: [42] }, '<div><div class="sc-diff"><div><code title=""></code><span class="sc-pm"><ins>+0</ins><del>−0</del></span><span class="sc-db"><i style="width:0%"></i><s style="width:0%"></s></span></div></div></div>'],
+  ];
+
+  cases.forEach(([label, block, expected], index) => {
+    const html = env.renderHtml({ blocks: [block] }, { id: `primitive-workflow-${index}` });
+    valueEquals(html, expected, html, `${label}: current renderer output`);
   });
 });
 

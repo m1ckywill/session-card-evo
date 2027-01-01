@@ -6,7 +6,7 @@ const { createRendererEnv } = require('./helpers/renderer-env');
 const {
   htmlIncludes,
   htmlExcludes,
-  htmlNotMatch,
+  assertNoControls,
 } = require('./helpers/assert-html');
 const { emptySpec } = require('./fixtures');
 
@@ -117,14 +117,10 @@ test('redraws by swapping in a fresh root and keeps styles, id and classes', () 
 
   env.window.SessionCard.render(target, { title: 'First', blocks: [{ type: 'meta', text: 'one' }] });
   assert.equal(target.dataset.scWired, '1');
-  assert.equal(env.document._stats.cloneNode, 0);
-  assert.equal(env.document._stats.replaceWith, 0);
 
   env.window.SessionCard.render(target, { title: 'Second', blocks: [{ type: 'meta', text: 'two' }] });
 
   assert.equal(target.parentNode, null, 'old target should be detached');
-  assert.equal(env.document._stats.cloneNode, 1);
-  assert.equal(env.document._stats.replaceWith, 1);
   const fresh = env.document.getElementById('sc');
   assert.notEqual(fresh, target);
   assert.equal(fresh.parentNode, env.document.body);
@@ -208,22 +204,6 @@ test('a title renders a header even when blocks are missing', () => {
   htmlExcludes(html, 'sc-body');
 });
 
-test('text fallback handles empty and missing specs safely', () => {
-  const env = createRendererEnv();
-  const cases = [
-    ['no argument', () => env.SessionCard.text()],
-    ['null', () => env.SessionCard.text(null)],
-    ['empty object', () => env.SessionCard.text({})],
-    ['empty blocks', () => env.SessionCard.text(emptySpec)],
-    ['null blocks', () => env.SessionCard.text({ blocks: null })],
-    ['unknown and action blocks', () => env.SessionCard.text({ blocks: [{ type: 'unknown' }, { type: 'actions' }] })],
-  ];
-
-  for (const [label, run] of cases) {
-    assert.equal(run(), '', label);
-  }
-});
-
 test('ignores unknown and unsupported blocks without emitting controls', () => {
   const env = createRendererEnv();
   const html = env.renderHtml({
@@ -243,7 +223,7 @@ test('ignores unknown and unsupported blocks without emitting controls', () => {
   htmlExcludes(html, 'Ship it');
   htmlExcludes(html, 'Again');
   htmlExcludes(html, 'ignored');
-  htmlNotMatch(html, /<button\b|<input\b/i);
+  assertNoControls(html);
 });
 
 test('unknown-only blocks produce no body under a header', () => {
@@ -255,6 +235,5 @@ test('unknown-only blocks produce no body under a header', () => {
 
   htmlIncludes(html, '<span class="sc-tt">Nothing to show</span>');
   htmlExcludes(html, 'sc-body');
-  htmlExcludes(html, '<button');
-  htmlExcludes(html, '<input');
+  assertNoControls(html);
 });

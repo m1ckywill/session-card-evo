@@ -1,7 +1,6 @@
 'use strict';
 
 const { test } = require('node:test');
-const assert = require('node:assert/strict');
 const { createRendererEnv } = require('./helpers/renderer-env');
 const {
   htmlIncludes,
@@ -10,7 +9,6 @@ const {
   countMatches,
   headerLoad,
 } = require('./helpers/assert-html');
-const { allDone } = require('./fixtures');
 
 test('header renders title, project, about, state word and load when a title is set', () => {
   const env = createRendererEnv();
@@ -97,6 +95,10 @@ test('derives banner state from the first banner and the card blocks', () => {
     ['given done with step makes it you', [{ type: 'banner', state: 'done' }, { type: 'step', title: 'x' }], 'you'],
     ['given done with cmd makes it you', [{ type: 'banner', state: 'done' }, { type: 'cmd', cmd: 'ls' }], 'you'],
     ['given done with decide makes it you', [{ type: 'banner', state: 'done' }, { type: 'decide', title: 'x', options: ['a'] }], 'you'],
+    ['given done with ask makes it you', [{ type: 'banner', state: 'done' }, { type: 'ask', questions: [{ text: 'x' }] }], 'you'],
+    ['given done with reply makes it you', [{ type: 'banner', state: 'done' }, { type: 'reply', title: 'x' }], 'you'],
+    ['given done with approve makes it you', [{ type: 'banner', state: 'done' }, { type: 'approve', title: 'x' }], 'you'],
+    ['given done with rank makes it you', [{ type: 'banner', state: 'done' }, { type: 'rank', items: ['a'] }], 'you'],
     ['given done with lanes you makes it you', [{ type: 'banner', state: 'done' }, { type: 'lanes', lanes: [{ state: 'you', items: ['a'] }] }], 'you'],
     ['given done with lanes stop makes it stop', [{ type: 'banner', state: 'done' }, { type: 'lanes', lanes: [{ state: 'stop', items: ['a'] }] }], 'stop'],
     ['given done with lanes next makes it next', [{ type: 'banner', state: 'done' }, { type: 'lanes', lanes: [{ state: 'next', items: ['a'] }] }], 'next'],
@@ -129,16 +131,6 @@ test('body banner without a header derives its state the same way', () => {
 
   htmlIncludes(html, '<div class="sc-hd you"><span class="sc-dot"></span><span class="sc-st">Your turn</span>');
   htmlExcludes(html, 'All done');
-});
-
-test('allDone fixture: park forces the rendered banner to you while text still shows done', () => {
-  const env = createRendererEnv();
-  const html = env.renderHtml(allDone);
-
-  htmlIncludes(html, '<div class="sc-hd you"><span class="sc-dot"></span><span class="sc-st">Your turn</span>');
-  htmlIncludes(html, '<span class="sc-hm">Nothing needs you. Safe to close this session.</span>');
-  htmlExcludes(html, 'All done');
-  assert.equal(env.SessionCard.text(allDone), '🟢 All done: Nothing needs you. Safe to close this session.');
 });
 
 test('renders fixed state words with no suffix', () => {

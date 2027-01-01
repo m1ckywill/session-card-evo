@@ -8,7 +8,13 @@ const {
   htmlExcludes,
   valueEquals,
   countMatches,
+  assertOrder,
 } = require('./helpers/assert-html');
+
+function withState(block, state) {
+  if (state !== undefined) block.state = state;
+  return block;
+}
 
 test('back renders all rows, optional ago and markdown', () => {
   const env = createRendererEnv();
@@ -87,13 +93,7 @@ test('lanes folds you and stop items after three with state-specific summaries',
   htmlIncludes(html, '<details class="sc-fold"><summary>+2 more for you<span class="sc-sh"></span></summary><div class="sc-ln you"><span class="sc-ar">→</span><span><span class="sc-tx2">you 4</span></span></div><div class="sc-ln you"><span class="sc-ar">→</span><span><span class="sc-tx2">you 5</span></span></div></details>');
   htmlIncludes(html, '<details class="sc-fold"><summary>+1 more blocked<span class="sc-sh"></span></summary><div class="sc-ln stop"><span class="sc-ar">!</span><span><span class="sc-tx2">stop 4</span></span></div></details>');
 
-  const foldIndex = html.indexOf('<details class="sc-fold">');
-  const thirdIndex = html.indexOf('you 3');
-  const fourthIndex = html.indexOf('you 4');
-  assert.ok(
-    thirdIndex !== -1 && foldIndex !== -1 && fourthIndex !== -1 && thirdIndex < foldIndex && foldIndex < fourthIndex,
-    `fold should sit between the third and fourth items\n${html}`,
-  );
+  assertOrder(html, ['you 3', '<details class="sc-fold">', 'you 4'], 'lanes fold placement');
 });
 
 test('lanes renders done summaries with gist, ellipsis, foldSummary and the full list', () => {
@@ -179,12 +179,7 @@ test('lanes omits empty lanes and renders lines before sums regardless of lane o
     }],
   }, { id: 'lanes-order' });
 
-  const linesIndex = html.indexOf('<div class="sc-lines">');
-  const sumsIndex = html.indexOf('<div class="sc-sums">');
-  assert.ok(
-    linesIndex !== -1 && sumsIndex !== -1 && linesIndex < sumsIndex,
-    `lines should precede sums\n${html}`,
-  );
+  assertOrder(html, ['<div class="sc-lines">', '<div class="sc-sums">'], 'lanes lines before sums');
   htmlIncludes(html, '<div class="sc-lines"><div class="sc-ln you"><span class="sc-ar">→</span><span><span class="sc-tx2">Your line</span></span></div></div>');
   htmlIncludes(html, '<div class="sc-sums"><details class="done"><summary><span class="sc-k">✓ 1 done</span> · Earlier done<span class="sc-sh"></span></summary><ul><li>Earlier done</li></ul></details><div class="next"><span class="sc-k">↳ Then Claude:</span> Next line</div></div>');
   htmlExcludes(html, 'sc-fold');
@@ -234,8 +229,7 @@ test('exit renders state classes, default icons, text and optional sub', () => {
   ];
 
   cases.forEach(([label, state, expectedState, expectedIcon], index) => {
-    const block = { type: 'exit', text: '**Safe** <stop>' };
-    if (state !== undefined) block.state = state;
+    const block = withState({ type: 'exit', text: '**Safe** <stop>' }, state);
     const html = env.renderHtml({ blocks: [block] }, { id: `exit-${index}` });
     htmlIncludes(html, `<div class="sc-exit ${expectedState}"><i class="ti ti-${expectedIcon}" aria-hidden="true"></i><div><b>Safe</b> &lt;stop&gt;</div></div>`, label);
     htmlExcludes(html, 'sc-meta', label);
@@ -287,8 +281,7 @@ test('win accepts state classes, omits meta and defaults invalid states to done'
   ];
 
   cases.forEach(([state, expected], index) => {
-    const block = { type: 'win', text: 'Done' };
-    if (state !== undefined) block.state = state;
+    const block = withState({ type: 'win', text: 'Done' }, state);
     const html = env.renderHtml({ blocks: [block] }, { id: `win-${index}` });
     htmlIncludes(html, `<div class="sc-win ${expected}"><i class="ti ti-trending-up" aria-hidden="true"></i><span>Done</span></div>`, String(state));
     htmlExcludes(html, 'sc-meta', String(state));
@@ -320,8 +313,7 @@ test('note uses info-circle for raw next and normalizes invalid states to stop',
   ];
 
   cases.forEach(([state, expectedState, expectedIcon], index) => {
-    const block = { type: 'note', text: 'Text' };
-    if (state !== undefined) block.state = state;
+    const block = withState({ type: 'note', text: 'Text' }, state);
     const html = env.renderHtml({ blocks: [block] }, { id: `note-${index}` });
     htmlIncludes(html, `<div class="sc-note ${expectedState}"><i class="ti ti-${expectedIcon}" aria-hidden="true"></i><span>Text</span></div>`, String(state));
   });
@@ -385,17 +377,28 @@ test('later text wins over items and supports markdown', () => {
   htmlExcludes(html, 'sc-li');
 });
 
-test('later empty text falls back to items and folds after five', () => {
+test('later falls back to items, shows five without folding and folds the rest after five', () => {
   const env = createRendererEnv();
-  const items = ['one', 'two', 'three', 'four', 'five', 'six'];
-  const html = env.renderHtml({
-    blocks: [{ type: 'later', title: '', text: '', items }],
-  });
 
-  htmlIncludes(html, '<div class="sc-later"><div>Ideas for later, no rush</div>');
-  htmlIncludes(html, '<details class="sc-fold"><summary>1 more<span class="sc-sh"></span></summary>');
-  valueEquals(countMatches(html, /<div class="sc-li">/g), 6, html, 'later item count');
-  htmlIncludes(html, '<div class="sc-li"><span>six</span></div>');
+  const five = env.renderHtml({
+    blocks: [{ type: 'later', title: '', text: '', items: ['one', 'two', 'three', 'four', 'five'] }],
+  }, { id: 'later-five' });
+  htmlIncludes(five, '<div class="sc-later"><div>Ideas for later, no rush</div>');
+  htmlExcludes(five, 'sc-fold');
+  valueEquals(countMatches(five, /<div class="sc-li">/g), 5, five, 'later five item count');
+
+  const sevenItems = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'];
+  const seven = env.renderHtml({
+    blocks: [{ type: 'later', title: '', text: '', items: sevenItems }],
+  }, { id: 'later-seven' });
+  htmlIncludes(seven, '<div class="sc-later"><div>Ideas for later, no rush</div>');
+  htmlIncludes(seven, '<details class="sc-fold"><summary>2 more<span class="sc-sh"></span></summary>');
+  valueEquals(countMatches(seven, /<div class="sc-li">/g), 7, seven, 'later seven item count');
+  assertOrder(seven, [
+    '<div class="sc-li"><span>five</span></div>',
+    '<details class="sc-fold"><summary>2 more',
+    '<div class="sc-li"><span>six</span></div>',
+  ], 'later fold placement');
 });
 
 test('fold supports markdown summary, missing fields and a single string item list', () => {
@@ -408,6 +411,17 @@ test('fold supports markdown summary, missing fields and a single string item li
   }, { id: 'fold-single' });
 
   htmlIncludes(single, '<details class="sc-fold"><summary><b>One</b> &amp; &lt;two&gt;<span class="sc-sh"></span></summary><div class="sc-li"><span>only item</span></div></details>');
+
+  const marked = env.renderHtml({
+    blocks: [{
+      type: 'fold',
+      summary: '**More**',
+      items: Array.from({ length: 8 }, (_, i) => `item ${i + 1}`),
+    }],
+  }, { id: 'fold-marked' });
+  htmlIncludes(marked, '<details class="sc-fold"><summary><b>More</b><span class="sc-sh"></span></summary>');
+  valueEquals(countMatches(marked, /<details class="sc-fold">/g), 1, marked, 'single fold element');
+  valueEquals(countMatches(marked, /<div class="sc-li">/g), 8, marked, 'fold item count');
 });
 
 test('chips renders all states, defaults and markdown', () => {
@@ -458,4 +472,27 @@ test('meta renders markdown, missing text and zero values', () => {
 
   const zero = env.renderHtml({ blocks: [{ type: 'meta', text: 0 }] }, { id: 'meta-zero' });
   htmlIncludes(zero, '<div class="sc-meta">0</div>');
+});
+
+test('malformed null entries in status list fields throw in the current renderer (known limitation)', () => {
+  const env = createRendererEnv();
+  const cases = [
+    ['lanes null lane', { type: 'lanes', lanes: [null] }],
+    ['lanes you null item', { type: 'lanes', lanes: [{ state: 'you', items: [null] }] }],
+    ['lanes done null item', { type: 'lanes', lanes: [{ state: 'done', items: [null] }] }],
+    ['lanes next null item', { type: 'lanes', lanes: [{ state: 'next', items: [null] }] }],
+    ['chips null chip', { type: 'chips', chips: [null] }],
+    ['later null item', { type: 'later', items: [null] }],
+    ['fold null item', { type: 'fold', items: [null] }],
+  ];
+
+  cases.forEach(([label, block], index) => {
+    // Ticket #9 asks malformed specs to degrade gracefully, but the shipped renderer
+    // dereferences nested entries without a guard. Pin the throw as current behavior.
+    assert.throws(
+      () => env.renderCard({ blocks: [block] }, { id: `malformed-status-${index}` }),
+      { name: 'TypeError' },
+      `${label}: current renderer throws on a null nested entry (known limitation)`,
+    );
+  });
 });

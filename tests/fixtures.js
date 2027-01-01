@@ -249,10 +249,9 @@ const blocked = {
       type: 'lanes',
       lanes: [
         { state: 'stop', items: [{ lead: 'Eventbrite API key', text: 'missing in the Worker secrets' }] },
-        { state: 'done', items: ['Scraper for 3 venues', 'Dedup by date and venue', 'Tests pass'] },
       ],
     },
-    { type: 'note', state: 'stop', text: 'Ask for the Eventbrite key before retrying.' },
+    { type: 'cmd', cmd: 'wrangler secret put EVENTBRITE_API_KEY' },
   ],
 };
 
