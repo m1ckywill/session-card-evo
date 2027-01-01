@@ -16,7 +16,7 @@ function isolatedEnv(extra = {}) {
       delete env[key];
     }
   }
-  return { ...env, ...extra };
+  return { ...env, ...extra, PYTHONDONTWRITEBYTECODE: '1' };
 }
 
 function runHook(script, { input = '', env = {} } = {}) {
