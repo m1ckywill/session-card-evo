@@ -28,7 +28,7 @@ Use the `show_widget` tool (from the `visualize` MCP server; if it's deferred, l
 ```html
 <h2 class="sr-only">SUMMARY</h2>
 <div id="sc"></div>
-<script src="https://cdn.jsdelivr.net/gh/timoconnellaus/session-card@v3.1.0/renderer.js" integrity="sha384-T9BqJnekd6NBIx7pbel1UYc6pC8S14fJMqMNegXcBbjsZugkBlomDE7TJTySkrbi" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/gh/timoconnellaus/session-card@v3.2.0/renderer.js" integrity="sha384-pq1LaJDWJmzJ8WWueICaBlJquIDhPeT516sENKvBYK74diyff2/0D/9Vak2TgAEG" crossorigin="anonymous"></script>
 <script>
 const spec = { "project": "repo-name", "title": "TITLE", "about": "ABOUT", "summary": "SUMMARY", "blocks": [ ... ] };
 window.SessionCard ? SessionCard.render('#sc', spec) : (document.getElementById('sc').textContent = spec.summary);
@@ -129,7 +129,7 @@ With the top-level guard set, the blocks above use their pre-v3 interactive cont
 - `ask` `{questions: [{text, q?, rec?, required?}], choices?, classes?}`: rows of radio choices (default choices `['Yes','No','Later']`); optional per question unless `required: true`; a `rec` matching a choice is checked by default.
 - `reply` `{title, q?, required?, min?, minMessage?, rows?, placeholder?}`: textarea; `min` implies required and enforces at least that many characters (`minMessage` overrides the error text).
 - `approve` `{title, q?, text?, preselect?, tweakPlaceholder?}`: Approve / With a tweak / No. **Not preselected unless `preselect: true`.** Choosing "With a tweak" requires tweak text.
-- `rank` `{title?, q?, items}`: move rows up or down, drop or restore; the composed reply keeps the active order and lists dropped items after `; drop: ...` (or just `drop: ...` when every item is dropped).
+- `rank` `{title?, q?, items}`: move rows up or down, drop or restore; the composed reply keeps the active order and lists dropped items after `; drop: ...` (or just `drop: ...` when every item is dropped). When every item is dropped the rank block is skipped entirely — nothing is sent for it.
 - `park` `{items: [{text, q?}], parkAll?}`: each thread offers Now / Park / Drop with Park suggested by default; `parkAll` adds a "Park all and stop" button that sends its text directly.
 - `step` with `report: true`: each check offers Works / Broken / Didn't try radios plus optional feedback text. **Every check starts unset**, and at least one mark is required before sending. A non-report `step` checklist stays local to the card and is not sent.
 - `actions` `{buttons: [button]}` and row `buttons`: each button is a string or `{label, send?, copy?, primary?}`. `send` puts that text in the message box; `copy` copies its value; `primary` styles it as the main action. Buttons are only active with the guard.
