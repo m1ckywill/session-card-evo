@@ -11,6 +11,17 @@ If a branch holds only planning work and no implementation yet, rebase it onto t
 
 Create implementation worktrees under `/home/mike/.local/share/opencode/worktree/`; keep `/tmp/opencode` for scratch notes only. `/tmp` is a separate filesystem (so `git worktree move` fails across it), and an ancestor `package.json` there can change Node module resolution.
 
+Editing `renderer.js` requires recomputing the sha384 integrity hash in `skills/session-card/SKILL.md` — `tests/release.test.js` enforces the match. Never change one without the other.
+
+## Coding standards (reviewer checklist)
+
+The reviewer agent enforces these mechanical rules on every diff:
+
+- If a diff touches `renderer.js`, `tests/release.test.js` must pass (SKILL.md sha384 integrity hash synced to the new renderer content).
+- No untracked `__pycache__/` or `*.pyc` artifacts may be left in the working tree after running hook tests.
+- `node --test tests/*.test.js` must be green (71+ tests) on `upstream/interactive-parity` before any merge into it; never merge red.
+
+
 ## Agent skills
 
 ### Issue tracker
