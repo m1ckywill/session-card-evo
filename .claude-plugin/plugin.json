@@ -1,7 +1,7 @@
 {
   "name": "session-card",
-  "version": "3.0.0",
-  "description": "End-of-turn status cards: a colour-coded widget showing what's done, what you need to do, what Claude does next and what's blocked, shown when Claude is done and waiting on you.",
+  "version": "3.1.0",
+  "description": "End-of-turn status cards: a colour-coded widget showing what's done, what you need to do, what Claude does next and what's blocked, shown when Claude is done and waiting on you. Information-only by default, with opt-in interactive controls when SESSION_CARD_INTERACTIVE=1 is set.",
   "author": { "name": "Tim O'Connell" },
   "homepage": "https://github.com/timoconnellaus/session-card",
   "license": "MIT"

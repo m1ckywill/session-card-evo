@@ -822,7 +822,7 @@ test('reset redraws defaults, clears typed values and rewires the fresh card', (
   ]);
 });
 
-test('interactive guard does not emit rank, park or report-step controls yet', () => {
+test('interactive guard does not emit rank, park or report-step controls when off', () => {
   const blocks = [
     { type: 'rank', title: 'Order', items: ['A', 'B'] },
     { type: 'park', items: [{ q: 'A', text: 'Alpha' }] },
@@ -835,12 +835,13 @@ test('interactive guard does not emit rank, park or report-step controls yet', (
     { type: 'step', title: 'Local step', checks: ['One', 'Two'] },
   ];
   const baseline = createInteractiveEnv().renderHtml({ blocks });
-  const env = createInteractiveEnv();
-  const html = env.renderHtml({ interactive: true, blocks });
-
-  assert.equal(html, baseline);
-  assertNoControls(html);
-  htmlExcludes(html, 'data-qid');
-  htmlExcludes(html, 'data-send');
-  htmlExcludes(html, 'sc-pv');
+  assertNoControls(baseline);
+  htmlExcludes(baseline, 'data-qid');
+  htmlExcludes(baseline, 'data-send');
+  htmlExcludes(baseline, 'sc-pv');
+  for (const value of [false, 0, 1, 'true', null, {}, []]) {
+    const html = createInteractiveEnv().renderHtml({ blocks, interactive: value });
+    assert.equal(html, baseline, `interactive=${JSON.stringify(value)} should remain v3`);
+    assertNoControls(html);
+  }
 });

@@ -45,12 +45,12 @@ function legacySpec() {
   };
 }
 
-test('keeps the public SessionCard API and version at 3.0.0', () => {
+test('keeps the public SessionCard API and version at 3.1.0', () => {
   const env = createInteractiveEnv();
   assert.equal(typeof env.window.SessionCard, 'object');
   assert.equal(typeof env.window.SessionCard.render, 'function');
   assert.equal(typeof env.window.SessionCard.text, 'function');
-  assert.equal(env.window.SessionCard.version, '3.0.0');
+  assert.equal(env.window.SessionCard.version, '3.1.0');
   assert.deepEqual(Object.keys(env.window.SessionCard).sort(), ['render', 'text', 'version']);
 });
 

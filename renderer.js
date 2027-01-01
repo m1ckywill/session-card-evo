@@ -4,7 +4,7 @@
    inputs, the user answers in chat. Only spec.interactive === true restores the
    pre-v3 interactive shell and uses the host's global sendPrompt(text). */
 (function () {
-  const VERSION = '3.0.0';
+  const VERSION = '3.1.0';
 
   const CSS = `
 .sc{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;background:var(--surface-2);border:0.5px solid var(--border);border-radius:6px;padding:12px 14px;font-size:13px;line-height:1.4;color:var(--text-primary);--sc-you:#7C3AED;--sc-you-b:#F3E8FF;--sc-you-l:#C084FC;--sc-done:#15803D;--sc-done-b:#DCFCE7;--sc-done-l:#4ADE80;--sc-next:#0E7490;--sc-next-b:#CFFAFE;--sc-next-l:#22D3EE;--sc-stop:#BE123C;--sc-stop-b:#FFE4E6;--sc-stop-l:#FB7185}
@@ -189,6 +189,19 @@
       },
       step(b) {
         const s = st(b.state, 'you');
+        if (interactive) {
+          const checks = arr(b.checks);
+          let body = checks.map((c, i) => `<label class="sc-ck"><input type="checkbox" value="${esc(c.value || c.text || c)}" data-i="${i}">${md(c.text || c)}</label>`).join('');
+          let open = `<div class="sc-step ${s}">`;
+          if (b.report) {
+            // Each check starts unset: nothing is reported as working or broken until the user says so.
+            const id = ctx.q({ kind: 'ticks', label: b.q || b.title, req: true });
+            open = `<div class="sc-step sc-form ${s}" data-qid="${id}">`;
+            body = checks.map((c, i) => `<div class="sc-ckr" data-v="${esc(c.value || c.text || c)}"><span>${md(c.text || c)}</span><span class="sc-seg" role="radiogroup" aria-label="${esc(c.text || c)}"><label class="done"><input type="radio" name="${id}c${i}" value="works">Works</label><label class="stop"><input type="radio" name="${id}c${i}" value="broken">Broken</label><label class="idle"><input type="radio" name="${id}c${i}" value="not tried">Didn't try</label></span></div>`).join('');
+            body += `<textarea class="sc-in" rows="2" placeholder="${esc(b.placeholder || 'What went wrong (if anything)')}"></textarea><div class="sc-err"></div>`;
+          }
+          return `${open}<span class="sc-pill">${esc(b.label || 'Your one next step')}</span>${cost(b)}<div class="sc-big">${md(b.title)}</div>${body}</div>`;
+        }
         const checks = arr(b.checks).map((c) => `<div class="sc-ck"><span class="sc-box2" aria-hidden="true"></span>${md(c.text || c)}</div>`).join('');
         const ask = b.report ? `<div class="sc-hint">${qnum(ctx)}Reply with what worked, what broke and what you didn't try.</div>` : '';
         return `<div class="sc-step ${s}"><span class="sc-pill">${esc(b.label || 'Your one next step')}</span>${cost(b)}<div class="sc-big">${md(b.title)}</div>${checks}${ask}</div>`;
@@ -315,10 +328,20 @@
         return `<div class="sc-q you"><div class="sc-qt"><span class="sc-qn">${n}</span>${md(b.title)}</div>${b.text ? `<div class="sc-li">${md(b.text)}</div>` : ''}<div class="sc-hint">Reply approve, approve with a change, or no.</div></div>`;
       },
       rank(b) {
+        if (interactive) {
+          const id = ctx.q({ kind: 'rank', label: b.q || b.title || 'Order for next steps' });
+          return `<div class="sc-box sc-form ${st(b.state, 'next')}" data-qid="${id}"><div class="sc-qt">${icon('list-numbers')}${md(b.title || 'What first?')}</div>${arr(b.items).map((x, i) => {
+            if (typeof x === 'string') x = { label: x };
+            return `<div class="sc-rk" data-v="${esc(x.value || x.label)}"><em>${i + 1}</em><span>${md(x.label)}</span><button type="button" data-mv="-1" aria-label="Move ${esc(x.label)} up">${icon('chevron-up')}</button><button type="button" data-mv="1" aria-label="Move ${esc(x.label)} down">${icon('chevron-down')}</button><button type="button" data-mv="x" aria-label="Drop or restore ${esc(x.label)}">${icon('x')}</button></div>`;
+          }).join('')}</div>`;
+        }
         const n = qnum(ctx, true);
         return `<div class="sc-q you"><div class="sc-qt"><span class="sc-qn">${n}</span>${md(b.title || 'What first?')}</div>${arr(b.items).map((x, i) => `<div class="sc-ql"><span class="sc-ol">${i + 1}</span><span>${md(typeof x === 'string' ? x : x.label)}</span></div>`).join('')}<div class="sc-hint">Reply with the order you want, e.g. “2 1 3”, leaving out any to drop.</div></div>`;
       },
       park(b) {
+        if (interactive) {
+          return B.ask({ questions: arr(b.items).map((x) => ({ state: 'idle', rec: 'park', ...x })), choices: ['Now', 'Park', 'Drop'], classes: ['next', 'idle', 'stop'] }) + (b.parkAll ? `<div class="sc-act">${button({ label: 'Park all and stop', send: b.parkAll })}</div>` : '');
+        }
         return `<div class="sc-q idle"><div class="sc-qt">Still open</div>${arr(b.items).map((x) => `<div class="sc-ql"><span class="sc-ar">·</span><span>${md(x.text)}</span></div>`).join('')}<div class="sc-hint">Say now, park or drop for each, or “park all”.</div></div>`;
       },
     };

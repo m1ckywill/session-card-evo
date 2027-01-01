@@ -414,9 +414,9 @@ class StubElement {
 
   after(node) {
     if (!this.parentNode) return;
+    if (node.parentNode) node.parentNode.removeChild(node);
     const index = this.parentNode._children.indexOf(this);
     if (index === -1) return;
-    if (node.parentNode) node.parentNode.removeChild(node);
     node.parentNode = this.parentNode;
     this.parentNode._children.splice(index + 1, 0, node);
     this.parentNode._invalidateContent();
