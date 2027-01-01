@@ -13,6 +13,8 @@ import os
 import re
 import sys
 
+import env_mode
+
 EDIT_TOOLS = {"Edit", "Write", "NotebookEdit", "MultiEdit"}
 
 REASON = (
@@ -89,11 +91,7 @@ def is_real_prompt(entry):
 
 
 def main():
-    if os.environ.get("SESSION_CARD_HOOK") == "0":
-        return
-    # Cards need the desktop app, claude.ai or mobile; a plain terminal can't draw them.
-    entry = os.environ.get("CLAUDE_CODE_ENTRYPOINT", "")
-    if (not entry or entry == "cli") and os.environ.get("SESSION_CARD_TERMINAL") != "1":
+    if not env_mode.active():
         return
     try:
         data = json.load(sys.stdin)
@@ -138,11 +136,7 @@ def main():
     if len(tools) < min_tools and not EDIT_TOOLS.intersection(tools):
         return  # quick turn: no nudge
 
-    reason = (
-        INTERACTIVE_REASON
-        if os.environ.get("SESSION_CARD_INTERACTIVE") == "1"
-        else REASON
-    )
+    reason = INTERACTIVE_REASON if env_mode.interactive_enabled() else REASON
     print(json.dumps({"decision": "block", "reason": reason}))
 
 

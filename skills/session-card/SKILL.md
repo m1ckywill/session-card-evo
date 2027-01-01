@@ -28,7 +28,7 @@ Use the `show_widget` tool (from the `visualize` MCP server; if it's deferred, l
 ```html
 <h2 class="sr-only">SUMMARY</h2>
 <div id="sc"></div>
-<script src="https://cdn.jsdelivr.net/gh/timoconnellaus/session-card@v3.1.0/renderer.js" integrity="sha384-y3lfywApc57DWrdu3U+6UBzaBMcP7vGm55QfSg1PJTnCro5hb22ooxB3/3KT6XlT" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/gh/timoconnellaus/session-card@v3.1.0/renderer.js" integrity="sha384-703f93006VtMmfvfbbZxNLXT4Mm7XsZHwJA/yJKsIXOL3HnnJyTiohgCveTRjmlU" crossorigin="anonymous"></script>
 <script>
 const spec = { "project": "repo-name", "title": "TITLE", "about": "ABOUT", "summary": "SUMMARY", "blocks": [ ... ] };
 window.SessionCard ? SessionCard.render('#sc', spec) : (document.getElementById('sc').textContent = spec.summary);
@@ -129,11 +129,11 @@ With the top-level guard set, the blocks above use their pre-v3 interactive cont
 - `ask` `{questions: [{text, q?, rec?, required?}], choices?, classes?}`: rows of radio choices (default choices `['Yes','No','Later']`); optional per question unless `required: true`; a `rec` matching a choice is checked by default.
 - `reply` `{title, q?, required?, min?, minMessage?, rows?, placeholder?}`: textarea; `min` implies required and enforces at least that many characters (`minMessage` overrides the error text).
 - `approve` `{title, q?, text?, preselect?, tweakPlaceholder?}`: Approve / With a tweak / No. **Not preselected unless `preselect: true`.** Choosing "With a tweak" requires tweak text.
-- `rank` `{title?, q?, items}`: move rows up or down, drop or restore; the composed reply keeps the active order and lists dropped items after `; drop: ...`.
+- `rank` `{title?, q?, items}`: move rows up or down, drop or restore; the composed reply keeps the active order and lists dropped items after `; drop: ...` (or just `drop: ...` when every item is dropped).
 - `park` `{items: [{text, q?}], parkAll?}`: each thread offers Now / Park / Drop with Park suggested by default; `parkAll` adds a "Park all and stop" button that sends its text directly.
 - `step` with `report: true`: each check offers Works / Broken / Didn't try radios plus optional feedback text. **Every check starts unset**, and at least one mark is required before sending. A non-report `step` checklist stays local to the card and is not sent.
 - `actions` `{buttons: [button]}` and row `buttons`: each button is a string or `{label, send?, copy?, primary?}`. `send` puts that text in the message box; `copy` copies its value; `primary` styles it as the main action. Buttons are only active with the guard.
-- `cmd` and `risk` fallback commands gain a Copy button; `risk.items` rollback stays as before.
+- `cmd` commands and `risk` rollback snippets each gain a Copy button; `risk.items` has no rollback control.
 - Footer `send` spec: `{intro?, go?, alt?, label?, buttons?}`. `intro` starts the composed message (default `My answers:`), each answer is a `- label: value` line (unanswered ones say `skipped`), and `go` is appended; `go` + `alt` offers a radio "Then:" choice, and `go` alone shows `Ends with "…"`. The primary button (`label` defaults to `Put in my reply`) puts the composed message in the message box via the host renderer's `sendPrompt` for the user to review, not auto-send; Reset to defaults restores the original card, and a folded Message preview shows the exact text. Ctrl/Cmd+Enter submits when validation passes.
 
 Safe defaults in interactive mode: test report checks start unset, required answers block sending with an inline error and focus the first missing answer, approval is never preselected unless `preselect: true`, recommended choices are marked `(as you suggested)` in the message, and Reset returns to the card's original defaults. If the host renderer lacks `sendPrompt`, the renderer falls back safely instead of throwing. Never ask for secrets or pre-fill an observed result in either mode.

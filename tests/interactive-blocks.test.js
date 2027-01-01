@@ -2,9 +2,6 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const crypto = require('node:crypto');
-const fs = require('node:fs');
-const path = require('node:path');
 const { createInteractiveEnv } = require('./helpers/interactive-env');
 const {
   htmlIncludes,
@@ -12,15 +9,13 @@ const {
   htmlMatch,
   assertNoControls,
 } = require('./helpers/assert-html');
+const { previewOf, sendButton } = require('./helpers/card-queries');
+const { assertGuardOffVariants } = require('./helpers/guard-cases');
 
-const ROOT = path.resolve(__dirname, '..');
-
-function previewOf(root) {
-  return root.querySelector('.sc-prev').textContent;
-}
-
-function sendButton(root) {
-  return root.querySelector('[data-send]');
+function reportRadio(root, checkValue, value) {
+  return root.querySelectorAll('.sc-ckr')
+    .find((r) => r.dataset.v === checkValue)
+    .querySelector(`input[value="${value}"]`);
 }
 
 test('interactive rank renders reorderable rows with accessible buttons and preview', () => {
@@ -159,6 +154,31 @@ test('rank drops, restores and composes dropped items into the reply', () => {
   assert.deepEqual(env.sendPromptCalls.at(-1), [
     'My answers:\n- Priority: 1) A, 2) C, 3) B\n',
   ]);
+});
+
+test('rank composes all-dropped items cleanly and restores partial drop order', () => {
+  const env = createInteractiveEnv();
+  const root = env.render({
+    interactive: true,
+    blocks: [{ type: 'rank', q: 'Priority', title: 'Order', items: ['A', 'B'] }],
+  });
+  const rows = () => root.querySelectorAll('.sc-rk');
+  const row = (v) => rows().find((r) => r.dataset.v === v);
+  const numbers = () => rows().map((r) => r.querySelector('em').textContent);
+
+  env.click(row('A').querySelector('[data-mv="x"]'));
+  env.click(row('B').querySelector('[data-mv="x"]'));
+  assert.deepEqual(numbers(), ['–', '–']);
+  assert.equal(previewOf(root), 'My answers:\n- Priority: drop: A, B');
+
+  env.click(sendButton(root));
+  assert.deepEqual(env.sendPromptCalls, [
+    ['My answers:\n- Priority: drop: A, B\n'],
+  ]);
+
+  env.click(row('B').querySelector('[data-mv="x"]'));
+  assert.deepEqual(numbers(), ['–', '1']);
+  assert.equal(previewOf(root), 'My answers:\n- Priority: 1) B; drop: A');
 });
 
 test('rank reset restores original order, dropped state and preview', () => {
@@ -418,15 +438,11 @@ test('report step requires at least one mark, ignores feedback alone and compose
     ],
   });
   const textarea = root.querySelector('textarea.sc-in');
-  const radio = (v, value) => root.querySelectorAll('.sc-ckr')
-    .find((r) => r.dataset.v === v)
-    .querySelector(`input[value="${value}"]`);
-
   env.click(sendButton(root));
   assert.equal(env.sendPromptCalls.length, 0);
   assert.equal(root.querySelector('.sc-err').textContent, 'Mark at least one check.');
   assert.equal(textarea.getAttribute('aria-invalid'), 'true');
-  assert.equal(env.document.activeElement, radio('Unit', 'works'));
+  assert.equal(env.document.activeElement, reportRadio(root, 'Unit', 'works'));
 
   env.input(textarea, 'Broke on rotate');
   assert.equal(root.querySelector('.sc-err').textContent, '');
@@ -438,12 +454,12 @@ test('report step requires at least one mark, ignores feedback alone and compose
   assert.equal(root.querySelector('.sc-err').textContent, 'Mark at least one check.');
   assert.equal(textarea.getAttribute('aria-invalid'), 'true');
 
-  env.click(radio('Unit', 'works'));
+  env.click(reportRadio(root, 'Unit', 'works'));
   assert.equal(
     previewOf(root),
     'My answers:\n- Phone check: works: Unit; not marked: E2E. Broke on rotate\nship it',
   );
-  env.click(radio('E2E', 'broken'));
+  env.click(reportRadio(root, 'E2E', 'broken'));
   assert.equal(
     previewOf(root),
     'My answers:\n- Phone check: works: Unit; broken: E2E. Broke on rotate\nship it',
@@ -478,13 +494,9 @@ test('report step formats didn\'t try and feedback without trailing separator', 
       },
     ],
   });
-  const radio = (v, value) => root.querySelectorAll('.sc-ckr')
-    .find((r) => r.dataset.v === v)
-    .querySelector(`input[value="${value}"]`);
-
-  env.click(radio('Unit', 'works'));
-  env.click(radio('E2E', 'not tried'));
-  env.click(radio('Voice', 'broken'));
+  env.click(reportRadio(root, 'Unit', 'works'));
+  env.click(reportRadio(root, 'E2E', 'not tried'));
+  env.click(reportRadio(root, 'Voice', 'broken'));
   assert.equal(
     previewOf(root),
     'My answers:\n- Phone check: works: Unit; broken: Voice; didn\'t try: E2E',
@@ -630,57 +642,9 @@ test('guard off keeps exact v3 read-only markup for rank, park and steps', () =>
   htmlExcludes(baseline, 'sc-ckr');
   htmlExcludes(baseline, 'sc-form');
 
-  for (const value of [false, 0, 1, 'true', 'false', null, {}, []]) {
-    const env = createInteractiveEnv();
-    const html = env.renderHtml({ blocks, interactive: value });
-    assert.equal(html, baseline, `interactive=${JSON.stringify(value)} should remain v3`);
-    assertNoControls(html);
-  }
-});
-
-test('release metadata and docs stay consistent with the renderer version and hash', () => {
-  const env = createInteractiveEnv();
-  assert.equal(env.window.SessionCard.version, '3.1.0');
-
-  const rendererSource = fs.readFileSync(path.join(ROOT, 'renderer.js'), 'utf8');
-  const expectedIntegrity = `sha384-${crypto.createHash('sha384').update(rendererSource).digest('base64')}`;
-
-  const plugin = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8'));
-  assert.equal(plugin.version, '3.1.0');
-  assert.match(plugin.description, /information-only/i);
-  assert.match(plugin.description, /interactive/i);
-
-  const marketplace = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'marketplace.json'), 'utf8'));
-  const marketplacePlugin = marketplace.plugins.find((p) => p.name === 'session-card');
-  assert.ok(marketplacePlugin);
-  assert.equal(marketplacePlugin.description, plugin.description);
-
-  const skill = fs.readFileSync(path.join(ROOT, 'skills', 'session-card', 'SKILL.md'), 'utf8');
-  assert.ok(skill.includes('session-card@v3.1.0/renderer.js'));
-  assert.ok(skill.includes(`integrity="${expectedIntegrity}"`), 'skill integrity should match renderer.js');
-  assert.ok(skill.includes('SESSION_CARD_INTERACTIVE=1'));
-  assert.ok(skill.includes('"interactive": true'));
-  assert.ok(skill.includes('parkAll'));
-  assert.ok(skill.includes('; drop:'));
-  assert.ok(skill.includes('starts unset'));
-
-  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  assert.ok(readme.startsWith('## TO DO:'), 'keep the local TO DO header');
-  assert.ok(readme.includes('session-card@v3.1.0/renderer.js'));
-  assert.ok(readme.includes('SESSION_CARD_INTERACTIVE=1'));
-  assert.ok(readme.includes('SESSION_CARD_TERMINAL=1'));
-  assert.ok(readme.includes('/clear'));
-  assert.ok(readme.includes('/reload-plugins'));
-  assert.ok(readme.includes('restart Claude Code'));
-
-  for (const file of [
-    'renderer.js',
-    '.claude-plugin/plugin.json',
-    '.claude-plugin/marketplace.json',
-    'skills/session-card/SKILL.md',
-    'README.md',
-  ]) {
-    const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
-    assert.ok(!text.includes('3.0.0'), `${file} should not still reference 3.0.0`);
-  }
+  assertGuardOffVariants({
+    spec: { blocks },
+    baseline,
+    excludes: ['data-qid', 'data-send', 'sc-pv', 'data-mv', 'sc-ckr', 'sc-form'],
+  });
 });

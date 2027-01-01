@@ -2,39 +2,24 @@
 
 const assert = require('node:assert/strict');
 
-function show(html) {
+function dumpHtml(html) {
   return `\n--- rendered HTML ---\n${html}`;
 }
 
 function htmlIncludes(html, expected, label = 'rendered HTML') {
-  assert.ok(html.includes(expected), `${label} should include:\n  ${expected}${show(html)}`);
+  assert.ok(html.includes(expected), `${label} should include:\n  ${expected}${dumpHtml(html)}`);
 }
 
 function htmlExcludes(html, unexpected, label = 'rendered HTML') {
-  assert.ok(!html.includes(unexpected), `${label} should not include:\n  ${unexpected}${show(html)}`);
+  assert.ok(!html.includes(unexpected), `${label} should not include:\n  ${unexpected}${dumpHtml(html)}`);
 }
 
 function htmlMatch(html, pattern, label = 'rendered HTML') {
-  assert.match(html, pattern, `${label} should match ${pattern}${show(html)}`);
+  assert.match(html, pattern, `${label} should match ${pattern}${dumpHtml(html)}`);
 }
 
 function htmlNotMatch(html, pattern, label = 'rendered HTML') {
-  assert.doesNotMatch(html, pattern, `${label} should not match ${pattern}${show(html)}`);
-}
-
-function valueEquals(actual, expected, html, label = 'value') {
-  assert.equal(actual, expected, `${label} should be ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}${show(html)}`);
-}
-
-function countMatches(html, pattern, label = 'rendered HTML') {
-  const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
-  const matches = html.match(new RegExp(pattern.source, flags));
-  return matches ? matches.length : 0;
-}
-
-function headerLoad(html) {
-  const match = html.match(/<span class="sc-hm">([\s\S]*?)<\/span>/);
-  return match ? match[1] : null;
+  assert.doesNotMatch(html, pattern, `${label} should not match ${pattern}${dumpHtml(html)}`);
 }
 
 // Every v3 default card is information-only: no buttons, inputs or form controls are emitted.
@@ -50,7 +35,7 @@ function assertOrder(html, parts, label = 'rendered HTML') {
     const index = html.indexOf(part, position);
     assert.ok(
       index !== -1,
-      `${label} should include ${JSON.stringify(part)} after index ${position}${show(html)}`,
+      `${label} should include ${JSON.stringify(part)} after index ${position}${dumpHtml(html)}`,
     );
     position = index + part.length;
   }
@@ -60,10 +45,6 @@ module.exports = {
   htmlIncludes,
   htmlExcludes,
   htmlMatch,
-  htmlNotMatch,
-  valueEquals,
-  countMatches,
-  headerLoad,
   assertNoControls,
   assertOrder,
 };

@@ -4,15 +4,13 @@
 // Node vm context. It parses rendered HTML into a small DOM tree so interactive
 // tests can query attributes, dispatch bubbling events, type values, copy and send.
 //
-// Options: color, prefersDark, sendPrompt (function; pass false/null to omit the
-// host global), execCommandResult (default true), clipboard ('resolve' | 'reject' |
-// 'none' | function), navigator (false to omit the global), fakeTimers (default true;
-// advance with env.advanceTimers(ms) / env.runTimers()).
+// Options: sendPrompt (false to omit the host global), execCommandResult (default true),
+// clipboard ('resolve' | 'reject' | 'none'), navigator (false to omit the global). Timers are
+// fake; advance them with env.advanceTimers(ms).
 //
 // Recorded state lives on env.sendPromptCalls, env.consoleCalls, env.clipboardCalls,
-// env.selectionState, env.document.execCommandCalls, env.document.selectedElements,
-// env.document.ranges, env.document.focusCalls. Event helpers resolve selectors against
-// the most recently rendered card or the document.
+// env.selectionState, env.document.execCommandCalls, env.document.selectedElements. Event
+// helpers resolve selectors against the most recently rendered card or the document.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -456,10 +454,7 @@ class StubElement {
   }
 
   focus() {
-    if (this.ownerDocument) {
-      this.ownerDocument.activeElement = this;
-      this.ownerDocument.focusCalls.push(this);
-    }
+    if (this.ownerDocument) this.ownerDocument.activeElement = this;
   }
 
   select() {
@@ -699,13 +694,13 @@ function parseCompound(compound) {
         inner += c;
         i += 1;
       }
-      const match = inner.trim().match(/^([^\s~|^$*!=]+)\s*(?:([~|^$*]?=)\s*(.*))?$/);
+      const match = inner.trim().match(/^(\S+?)\s*(?:=\s*(.*))?$/);
       if (match) {
-        let value = match[3] === undefined ? null : match[3].trim();
+        let value = match[2] === undefined ? null : match[2].trim();
         if (value && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))) {
           value = value.slice(1, -1);
         }
-        spec.attrs.push({ name: match[1].toLowerCase(), op: match[2] || null, value });
+        spec.attrs.push({ name: match[1].toLowerCase(), op: match[2] === undefined ? null : '=', value });
       }
     } else if (ch === ':') {
       i += 1;
@@ -786,35 +781,11 @@ function matchesCompound(element, spec) {
   }
   for (const attr of spec.attrs) {
     if (!element.hasAttribute(attr.name)) return false;
-    if (attr.op) {
-      const actual = element.getAttribute(attr.name) ?? '';
-      const expected = attr.value ?? '';
-      if (attr.op === '=' && actual !== expected) return false;
-      if (attr.op === '~=' && !actual.split(/\s+/).includes(expected)) return false;
-      if (attr.op === '^=' && !actual.startsWith(expected)) return false;
-      if (attr.op === '$=' && !actual.endsWith(expected)) return false;
-      if (attr.op === '*=' && !actual.includes(expected)) return false;
-      if (attr.op === '|=' && actual !== expected && !actual.startsWith(`${expected}-`)) return false;
-    }
+    if (attr.op === '=' && (element.getAttribute(attr.name) ?? '') !== (attr.value ?? '')) return false;
   }
   for (const pseudo of spec.pseudos) {
     if (pseudo.name === 'checked') {
       if (!(element.tagName === 'INPUT' && element.checked)) return false;
-    } else if (pseudo.name === 'disabled') {
-      if (!element.hasAttribute('disabled')) return false;
-    } else if (pseudo.name === 'hidden') {
-      if (!element.hidden) return false;
-    } else if (pseudo.name === 'first-child') {
-      if (!element.parentNode || element.parentNode.children[0] !== element) return false;
-    } else if (pseudo.name === 'last-child') {
-      const siblings = element.parentNode ? element.parentNode.children : [];
-      if (siblings[siblings.length - 1] !== element) return false;
-    } else if (pseudo.name === 'empty') {
-      if (element._children.length) return false;
-    } else if (pseudo.name === 'not') {
-      if (pseudo.arg && matchesSelector(element, pseudo.arg)) return false;
-    } else if (pseudo.name === 'focus') {
-      if (element.ownerDocument && element.ownerDocument.activeElement !== element) return false;
     } else {
       return false;
     }
@@ -880,24 +851,18 @@ class StubDocument {
     this.documentElement._appendParsed(this.head);
     this.documentElement._appendParsed(this.body);
     this.activeElement = null;
-    this.focusCalls = [];
     this.selectedElements = [];
     this.execCommandCalls = [];
     this.copyResult = true;
     this.createRange = () => {
       const range = {
         _node: null,
-        startContainer: null,
-        endContainer: null,
-        selectNodeContents(node) { range._node = node; range.startContainer = node; range.endContainer = node; },
+        selectNodeContents(node) { range._node = node; },
       };
-      this.ranges.push(range);
       return range;
     };
-    this.ranges = [];
     this.execCommand = (command) => {
       this.execCommandCalls.push({ command });
-      if (typeof this.copyResult === 'function') return this.copyResult(command);
       return Boolean(this.copyResult);
     };
   }
@@ -923,46 +888,19 @@ class StubDocument {
   }
 }
 
-function createMatchMedia(prefersDark) {
-  let darkScheme = Boolean(prefersDark);
+function createMatchMedia() {
   const lists = new Map();
-
-  function update(queryList, matches) {
-    queryList.matches = matches;
-    for (const listener of queryList._listeners.get('change') || []) {
-      listener({ matches, media: queryList.media });
-    }
-  }
-
-  function matchMedia(query) {
+  return function matchMedia(query) {
     if (!lists.has(query)) {
-      const queryList = {
+      lists.set(query, {
         media: query,
-        matches: query.includes('prefers-color-scheme: dark') ? darkScheme : false,
-        _listeners: new Map(),
-        addEventListener(type, listener) {
-          if (!this._listeners.has(type)) this._listeners.set(type, new Set());
-          this._listeners.get(type).add(listener);
-        },
-        removeEventListener(type, listener) {
-          this._listeners.get(type)?.delete(listener);
-        },
-      };
-      lists.set(query, queryList);
+        matches: false,
+        addEventListener() {},
+        removeEventListener() {},
+      });
     }
     return lists.get(query);
-  }
-
-  function setDarkScheme(matches) {
-    darkScheme = Boolean(matches);
-    for (const queryList of lists.values()) {
-      if (queryList.media.includes('prefers-color-scheme: dark')) {
-        update(queryList, darkScheme);
-      }
-    }
-  }
-
-  return { matchMedia, setDarkScheme };
+  };
 }
 
 function createFakeTimers() {
@@ -994,24 +932,6 @@ function createFakeTimers() {
       }
       now = target;
     },
-    runAll() {
-      for (let guard = 0; guard < 10000; guard += 1) {
-        let next = null;
-        for (const task of tasks.values()) {
-          if (!next || task.time < next.time || (task.time === next.time && task.id < next.id)) next = task;
-        }
-        if (!next) break;
-        tasks.delete(next.id);
-        now = next.time;
-        next.fn(...next.args);
-      }
-    },
-    pending() {
-      return [...tasks.values()].map(({ id, time, fn }) => ({ id, time, fn }));
-    },
-    now() {
-      return now;
-    },
   };
 }
 
@@ -1032,8 +952,6 @@ function createEvent(type, init = {}) {
 function createInteractiveEnv(options = {}) {
   const document = new StubDocument();
   if (options.execCommandResult !== undefined) document.copyResult = options.execCommandResult;
-  let computedColor = options.color ?? 'rgb(20, 20, 20)';
-  const media = createMatchMedia(options.prefersDark ?? false);
   const window = {};
 
   const consoleCalls = [];
@@ -1044,109 +962,69 @@ function createInteractiveEnv(options = {}) {
     };
   }
 
-  const fakeTimers = options.fakeTimers !== false;
   const fake = createFakeTimers();
-  const timerApi = fakeTimers
-    ? { setTimeout: fake.setTimeout, clearTimeout: fake.clearTimeout }
-    : { setTimeout, clearTimeout };
 
-  const selectionState = {
-    ranges: [],
-    removed: 0,
-    addRangeCalls: [],
-  };
+  const selectionState = { ranges: [] };
   const selection = {
     removeAllRanges() {
       selectionState.ranges = [];
-      selectionState.removed += 1;
     },
     addRange(range) {
       selectionState.ranges.push(range);
-      selectionState.addRangeCalls.push(range);
-    },
-    toString() {
-      return selectionState.ranges.map((range) => range._node?.textContent ?? '').join('');
     },
   };
-  const getSelection = () => selection;
 
-  const clipboardConfig = { mode: options.clipboard ?? 'resolve' };
+  const clipboardMode = options.clipboard ?? 'resolve';
   const clipboardCalls = [];
   const navigatorStub = {};
-  function syncClipboard() {
-    if (clipboardConfig.mode === 'none') {
-      delete navigatorStub.clipboard;
-      return;
-    }
+  if (clipboardMode !== 'none') {
     navigatorStub.clipboard = {
       writeText(text) {
         clipboardCalls.push({ text });
-        if (clipboardConfig.mode === 'reject') return Promise.reject(new Error('clipboard denied'));
-        if (typeof clipboardConfig.mode === 'function') {
-          return Promise.resolve(clipboardConfig.mode(text));
-        }
+        if (clipboardMode === 'reject') return Promise.reject(new Error('clipboard denied'));
         return Promise.resolve();
       },
     };
   }
-  syncClipboard();
 
   const sendPromptCalls = [];
-  let sendPromptHandler = null;
-  function setSendPrompt(handler) {
-    if (typeof handler === 'function') {
-      sendPromptHandler = handler;
-      sandbox.sendPrompt = (...args) => {
-        sendPromptCalls.push(args);
-        return sendPromptHandler(...args);
-      };
-    } else {
-      sendPromptHandler = null;
-      delete sandbox.sendPrompt;
-    }
-  }
-
   const sandbox = {
     window,
     document,
-    getComputedStyle: () => ({ color: computedColor }),
-    matchMedia: media.matchMedia,
+    getComputedStyle: () => ({ color: 'rgb(20, 20, 20)' }),
+    matchMedia: createMatchMedia(),
     console: sandboxConsole,
-    setTimeout: timerApi.setTimeout,
-    clearTimeout: timerApi.clearTimeout,
-    getSelection,
+    setTimeout: fake.setTimeout,
+    clearTimeout: fake.clearTimeout,
+    getSelection: () => selection,
   };
   if (options.navigator !== false) sandbox.navigator = navigatorStub;
+  if (options.sendPrompt !== false) {
+    sandbox.sendPrompt = (...args) => {
+      sendPromptCalls.push(args);
+    };
+  }
   vm.createContext(sandbox);
-  setSendPrompt(options.sendPrompt === undefined ? () => {} : options.sendPrompt);
   vm.runInContext(RENDERER_SOURCE, sandbox, { filename: RENDERER_PATH });
 
   let currentRoot = null;
 
-  function mount(id = 'sc', tagName = 'div') {
-    const element = document.createElement(tagName);
+  function mount(id = 'sc') {
+    const element = document.createElement('div');
     element.id = id;
     document.body.appendChild(element);
     return element;
   }
 
-  function renderCard(spec, renderOptions = {}) {
-    const target = renderOptions.target || mount(renderOptions.id || 'sc');
-    const parent = target.parentNode;
-    const index = parent ? parent.children.indexOf(target) : -1;
+  function render(spec) {
+    const target = mount('sc');
     window.SessionCard.render(target, spec);
-    let live = target;
-    if (target.parentNode === parent) {
-      live = target;
-    } else if (parent && index >= 0 && parent.children[index]) {
-      live = parent.children[index];
-    }
-    currentRoot = live;
-    return live;
+    currentRoot = target;
+    return target;
   }
 
-  function renderHtml(spec, renderOptions = {}) {
-    return renderCard(spec, renderOptions).innerHTML;
+  function renderHtml(spec) {
+    return render(spec).innerHTML;
   }
 
   function resolve(target) {
@@ -1160,32 +1038,22 @@ function createInteractiveEnv(options = {}) {
     return target;
   }
 
-  function click(target, init = {}) {
+  function click(target) {
     const el = resolve(target);
     if (el.tagName === 'INPUT' && (el.type === 'checkbox' || el.type === 'radio')) {
       if (el.type === 'checkbox') el.checked = !el.checked;
       else el.checked = true;
-      const ok = el.dispatchEvent(createEvent('click', init));
-      el.dispatchEvent(createEvent('change', {}));
+      const ok = el.dispatchEvent(createEvent('click'));
+      el.dispatchEvent(createEvent('change'));
       return ok;
     }
-    return el.dispatchEvent(createEvent('click', init));
+    return el.dispatchEvent(createEvent('click'));
   }
 
-  function change(target, init = {}) {
+  function input(target, value) {
     const el = resolve(target);
-    if (typeof init === 'string') el.value = init;
-    return el.dispatchEvent(createEvent('change', typeof init === 'string' ? {} : init));
-  }
-
-  function input(target, init = {}) {
-    const el = resolve(target);
-    if (typeof init === 'string') {
-      el.value = init;
-    } else if (init && Object.prototype.hasOwnProperty.call(init, 'value')) {
-      el.value = init.value;
-    }
-    return el.dispatchEvent(createEvent('input', typeof init === 'string' ? {} : init));
+    el.value = String(value ?? '');
+    return el.dispatchEvent(createEvent('input'));
   }
 
   function keydown(target, key, init = {}) {
@@ -1193,86 +1061,32 @@ function createInteractiveEnv(options = {}) {
     return el.dispatchEvent(createEvent('keydown', { key, ...init }));
   }
 
-  function setValue(target, value) {
-    const el = resolve(target);
-    el.value = value;
-    return el;
-  }
-
-  function setChecked(target, checked = true) {
-    const el = resolve(target);
-    el.checked = checked;
-    return el;
-  }
-
   async function flushPromises() {
     await Promise.resolve();
     await Promise.resolve();
   }
 
-  function getStyle() {
-    return document.getElementById('sc-css');
-  }
-
-  function styleElements() {
-    return document.head.children.filter((el) => el.tagName === 'STYLE');
-  }
-
   function advanceTimers(ms) {
-    if (fakeTimers) fake.advance(ms);
-  }
-
-  function runTimers() {
-    if (fakeTimers) fake.runAll();
-  }
-
-  function pendingTimers() {
-    return fakeTimers ? fake.pending() : [];
+    fake.advance(ms);
   }
 
   return {
     window,
     document,
     SessionCard: window.SessionCard,
-    sandbox,
     mount,
-    renderCard,
-    render: renderCard,
+    render,
     renderHtml,
-    html: renderHtml,
     click,
-    change,
     input,
     keydown,
-    setValue,
-    setChecked,
     resolve,
-    getStyle,
-    styleElements,
     consoleCalls,
     sendPromptCalls,
     clipboardCalls,
     selectionState,
-    navigatorStub,
-    setSendPrompt,
-    setComputedColor(color) {
-      computedColor = color;
-    },
-    setDarkScheme(matches) {
-      media.setDarkScheme(matches);
-    },
-    setExecCommandResult(value) {
-      document.copyResult = value;
-    },
-    setClipboardMode(mode) {
-      clipboardConfig.mode = mode;
-      syncClipboard();
-    },
     flushPromises,
     advanceTimers,
-    runTimers,
-    pendingTimers,
-    now: () => fake.now(),
   };
 }
 

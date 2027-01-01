@@ -10,6 +10,8 @@ const {
   assertNoControls,
   assertOrder,
 } = require('./helpers/assert-html');
+const { previewOf, sendButton } = require('./helpers/card-queries');
+const { assertGuardOffVariants } = require('./helpers/guard-cases');
 
 function questionBlocks() {
   return [
@@ -26,14 +28,6 @@ function questionBlocks() {
     { type: 'reply', title: 'Anything else?', q: 'Notes' },
     { type: 'approve', title: 'Approve?', q: 'Approval', text: 'Ships v1' },
   ];
-}
-
-function previewOf(root) {
-  return root.querySelector('.sc-prev').textContent;
-}
-
-function sendButton(root) {
-  return root.querySelector('[data-send]');
 }
 
 test('guard off keeps v3 read-only question markup and no footer', () => {
@@ -68,17 +62,32 @@ test('guard off keeps v3 read-only question markup and no footer', () => {
   htmlExcludes(baseline, 'data-reset');
   htmlExcludes(baseline, 'Put in my reply');
 
-  for (const value of [false, 0, 1, 'true', null, {}]) {
-    const env = createInteractiveEnv();
-    const html = env.renderHtml({ ...baselineSpec(blocks), interactive: value });
-    assert.equal(html, baseline, `interactive=${JSON.stringify(value)} should remain v3`);
-    assertNoControls(html);
-  }
+  assertGuardOffVariants({
+    spec: { blocks },
+    baseline,
+    excludes: [
+      'sc-form', 'sc-hot', 'data-qid', 'sc-err', 'sc-pv', 'sc-prev',
+      'data-send', 'data-reset', 'Put in my reply',
+    ],
+  });
 });
 
-function baselineSpec(blocks) {
-  return { blocks };
-}
+test('interactive question forms scope pre-v3 .sc-qt alignment without changing read-only styling', () => {
+  const env = createInteractiveEnv();
+  env.render({
+    interactive: true,
+    blocks: [{ type: 'decide', title: 'Pick', options: ['A'] }],
+  });
+  const css = env.document.getElementById('sc-css').textContent;
+  assert.ok(
+    css.includes('.sc-qt{display:flex;align-items:baseline;gap:8px;'),
+    'v3 read-only .sc-qt styling should stay unchanged',
+  );
+  assert.ok(
+    css.includes('.sc-form .sc-qt{align-items:center;gap:6px}'),
+    'interactive forms should restore pre-v3 .sc-qt alignment',
+  );
+});
 
 test('interactive decide renders pre-v3 radios, recommendation, other input and error', () => {
   const env = createInteractiveEnv();
@@ -820,28 +829,4 @@ test('reset redraws defaults, clears typed values and rewires the fresh card', (
       ].join('\n') + '\n',
     ],
   ]);
-});
-
-test('interactive guard does not emit rank, park or report-step controls when off', () => {
-  const blocks = [
-    { type: 'rank', title: 'Order', items: ['A', 'B'] },
-    { type: 'park', items: [{ q: 'A', text: 'Alpha' }] },
-    {
-      type: 'step',
-      title: 'Run tests',
-      report: true,
-      checks: [{ text: 'Unit' }, { text: 'E2E' }],
-    },
-    { type: 'step', title: 'Local step', checks: ['One', 'Two'] },
-  ];
-  const baseline = createInteractiveEnv().renderHtml({ blocks });
-  assertNoControls(baseline);
-  htmlExcludes(baseline, 'data-qid');
-  htmlExcludes(baseline, 'data-send');
-  htmlExcludes(baseline, 'sc-pv');
-  for (const value of [false, 0, 1, 'true', null, {}, []]) {
-    const html = createInteractiveEnv().renderHtml({ blocks, interactive: value });
-    assert.equal(html, baseline, `interactive=${JSON.stringify(value)} should remain v3`);
-    assertNoControls(html);
-  }
 });

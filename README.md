@@ -120,7 +120,7 @@ All optional, as environment variables:
 
 | Variable | Effect |
 |---|---|
-| `SESSION_CARD_HOOK=0` | Turns off the stop hook that reminds Claude to show a card when it's done and waiting on you |
+| `SESSION_CARD_HOOK=0` | Turns off both hooks: the stop hook that reminds Claude to show a card when it's done and waiting on you, and the SessionStart hook that reports whether interactive mode is enabled |
 | `SESSION_CARD_MIN_TOOLS=3` | Reminds only after turns with at least this many tool calls or a file edit (default 0: every turn) |
 | `SESSION_CARD_TERMINAL=1` | Lets the hook nudge in a plain terminal session too (off by default) |
 | `SESSION_CARD_INTERACTIVE=1` | Enables opt-in interactive cards for the session: buttons, forms, copy controls, answer footer and preview (off by default; unset, `0`, or any other value keeps cards information-only) |

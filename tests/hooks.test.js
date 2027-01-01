@@ -1,4 +1,4 @@
-const { test } = require('node:test');
+const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -55,12 +55,24 @@ function stopReason(result) {
   return parsed.reason;
 }
 
-function makeTranscript(entries) {
+const tempDirs = [];
+
+function makeTempDir() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'session-card-hooks-'));
+  tempDirs.push(dir);
+  return dir;
+}
+
+function makeTranscript(entries) {
+  const dir = makeTempDir();
   const file = path.join(dir, 'transcript.jsonl');
   fs.writeFileSync(file, entries.map((e) => JSON.stringify(e)).join('\n') + '\n');
   return file;
 }
+
+after(() => {
+  for (const dir of tempDirs) fs.rmSync(dir, { recursive: true, force: true });
+});
 
 function userPrompt(text) {
   return { type: 'user', message: { role: 'user', content: text } };
@@ -100,9 +112,11 @@ test('SessionStart emits information-only context when interactive mode is unset
 });
 
 test('SessionStart is silent when SESSION_CARD_HOOK=0', () => {
-  for (const interactive of [undefined, '1']) {
-    const env = { CLAUDE_CODE_ENTRYPOINT: 'claude-vscode', SESSION_CARD_HOOK: '0' };
-    if (interactive !== undefined) env.SESSION_CARD_INTERACTIVE = interactive;
+  const envs = [
+    { CLAUDE_CODE_ENTRYPOINT: 'claude-vscode', SESSION_CARD_HOOK: '0' },
+    { CLAUDE_CODE_ENTRYPOINT: 'claude-vscode', SESSION_CARD_HOOK: '0', SESSION_CARD_INTERACTIVE: '1' },
+  ];
+  for (const env of envs) {
     assertSilent(runHook(SESSION_START, { env }));
   }
 });
@@ -115,9 +129,11 @@ test('SessionStart respects the plain-terminal gate and SESSION_CARD_TERMINAL=1 
     env: { CLAUDE_CODE_ENTRYPOINT: 'cli', SESSION_CARD_INTERACTIVE: '1' },
   }));
 
-  for (const interactive of [undefined, '1']) {
-    const env = { CLAUDE_CODE_ENTRYPOINT: 'cli', SESSION_CARD_TERMINAL: '1' };
-    if (interactive !== undefined) env.SESSION_CARD_INTERACTIVE = interactive;
+  const overrideEnvs = [
+    { CLAUDE_CODE_ENTRYPOINT: 'cli', SESSION_CARD_TERMINAL: '1' },
+    { CLAUDE_CODE_ENTRYPOINT: 'cli', SESSION_CARD_TERMINAL: '1', SESSION_CARD_INTERACTIVE: '1' },
+  ];
+  for (const env of overrideEnvs) {
     const context = sessionStartContext(runHook(SESSION_START, { env }));
     assert.match(context, /interactive/i);
   }
@@ -125,38 +141,32 @@ test('SessionStart respects the plain-terminal gate and SESSION_CARD_TERMINAL=1 
 
 test('Stop hook nudge wording follows strict interactive mode', () => {
   const transcript = makeTranscript([userPrompt('do the thing'), ...assistantTools(['Bash'])]);
+  const cases = [
+    ['1', '1', true],
+    ['unset', undefined, false],
+    ['0', '0', false],
+    ['true', 'true', false],
+    ['yes', 'yes', false],
+    ['padded 1', ' 1', false],
+  ];
 
-  const defaultResult = runHook(STOP, {
-    input: JSON.stringify({ transcript_path: transcript }),
-    env: { CLAUDE_CODE_ENTRYPOINT: 'claude-vscode' },
-  });
-  const defaultReason = stopReason(defaultResult);
-  assert.match(defaultReason, /information only, no buttons/);
-  assert.doesNotMatch(defaultReason, /interactive mode is on/i);
-  assert.match(defaultReason, /Next: "<the reply they'll most likely send>"/);
-  assert.match(defaultReason, /background work.*just stop/);
-
-  for (const value of ['1']) {
-    const interactiveReason = stopReason(runHook(STOP, {
-      input: JSON.stringify({ transcript_path: transcript }),
-      env: { CLAUDE_CODE_ENTRYPOINT: 'claude-vscode', SESSION_CARD_INTERACTIVE: value },
-    }));
-    assert.match(interactiveReason, /interactive mode is on/i);
-    assert.match(interactiveReason, /"interactive": true/);
-    assert.doesNotMatch(interactiveReason, /information only, no buttons/);
-    assert.match(interactiveReason, /Next: "<the reply they'll most likely send>"/);
-    assert.match(interactiveReason, /background work.*just stop/);
-  }
-
-  for (const value of [undefined, '0', 'true', 'yes', ' 1']) {
+  for (const [label, value, interactive] of cases) {
     const env = { CLAUDE_CODE_ENTRYPOINT: 'claude-vscode' };
     if (value !== undefined) env.SESSION_CARD_INTERACTIVE = value;
     const reason = stopReason(runHook(STOP, {
       input: JSON.stringify({ transcript_path: transcript }),
       env,
     }));
-    assert.match(reason, /information only, no buttons/, `value ${JSON.stringify(value)} should be default`);
-    assert.doesNotMatch(reason, /interactive mode is on/i);
+    if (interactive) {
+      assert.match(reason, /interactive mode is on/i, label);
+      assert.match(reason, /"interactive": true/, label);
+      assert.doesNotMatch(reason, /information only, no buttons/, label);
+    } else {
+      assert.match(reason, /information only, no buttons/, `${label}: should be default`);
+      assert.doesNotMatch(reason, /interactive mode is on/i, label);
+    }
+    assert.match(reason, /Next: "<the reply they'll most likely send>"/, label);
+    assert.match(reason, /background work.*just stop/, label);
   }
 });
 
@@ -179,9 +189,11 @@ test('Stop hook is silent when disabled, gated by plain terminal, or stop_hook_a
   const transcript = makeTranscript([userPrompt('do the thing'), ...assistantTools(['Bash'])]);
   const input = JSON.stringify({ transcript_path: transcript });
 
-  for (const interactive of [undefined, '1']) {
-    const env = { CLAUDE_CODE_ENTRYPOINT: 'claude-vscode', SESSION_CARD_HOOK: '0' };
-    if (interactive !== undefined) env.SESSION_CARD_INTERACTIVE = interactive;
+  const disabledEnvs = [
+    { CLAUDE_CODE_ENTRYPOINT: 'claude-vscode', SESSION_CARD_HOOK: '0' },
+    { CLAUDE_CODE_ENTRYPOINT: 'claude-vscode', SESSION_CARD_HOOK: '0', SESSION_CARD_INTERACTIVE: '1' },
+  ];
+  for (const env of disabledEnvs) {
     assertSilent(runHook(STOP, { input, env }));
   }
 
@@ -217,7 +229,7 @@ test('Stop hook is silent on missing, unreadable, or malformed stdin and missing
     env: desktop,
   }));
 
-  const malformed = fs.mkdtempSync(path.join(os.tmpdir(), 'session-card-hooks-'));
+  const malformed = makeTempDir();
   const file = path.join(malformed, 'transcript.jsonl');
   fs.writeFileSync(file, [
     'not json at all',
@@ -232,37 +244,62 @@ test('Stop hook is silent on missing, unreadable, or malformed stdin and missing
   }));
 });
 
-test('Stop hook respects the minimum tool threshold, edit bypass, and invalid fallback', () => {
+test('Stop hook respects the minimum tool threshold, edit bypass, and invalid fallback in both modes', () => {
   const desktop = { CLAUDE_CODE_ENTRYPOINT: 'claude-vscode' };
-  const input = (tools) => JSON.stringify({
-    transcript_path: makeTranscript([userPrompt('do the thing'), ...assistantTools(tools)]),
+  const stopWith = (tools, modeEnv, extraEnv = {}) => runHook(STOP, {
+    input: JSON.stringify({
+      transcript_path: makeTranscript([userPrompt('do the thing'), ...assistantTools(tools)]),
+    }),
+    env: { ...desktop, ...modeEnv, ...extraEnv },
   });
+  const cases = [
+    { name: 'min 1 empty turn', tools: [], env: { SESSION_CARD_MIN_TOOLS: '1' }, blocks: false },
+    { name: 'min 1 one tool', tools: ['Bash'], env: { SESSION_CARD_MIN_TOOLS: '1' }, blocks: true },
+    { name: 'min 2 one tool', tools: ['Bash'], env: { SESSION_CARD_MIN_TOOLS: '2' }, blocks: false },
+    { name: 'min 2 two tools', tools: ['Bash', 'Read'], env: { SESSION_CARD_MIN_TOOLS: '2' }, blocks: true },
+    ...['Edit', 'Write', 'NotebookEdit', 'MultiEdit'].map((editTool) => ({
+      name: `edit bypass ${editTool}`,
+      tools: [editTool],
+      env: { SESSION_CARD_MIN_TOOLS: '5' },
+      blocks: true,
+    })),
+    {
+      name: 'invalid threshold two tools',
+      tools: ['Bash', 'Read'],
+      env: { SESSION_CARD_MIN_TOOLS: 'not-a-number' },
+      blocks: false,
+    },
+    {
+      name: 'invalid threshold three tools',
+      tools: ['Bash', 'Read', 'Glob'],
+      env: { SESSION_CARD_MIN_TOOLS: 'not-a-number' },
+      blocks: true,
+    },
+    { name: 'default threshold empty turn', tools: [], env: {}, blocks: true },
+  ];
+  const modes = [
+    ['default', {}],
+    ['interactive', { SESSION_CARD_INTERACTIVE: '1' }],
+  ];
 
-  assertSilent(runHook(STOP, { input: input([]), env: { ...desktop, SESSION_CARD_MIN_TOOLS: '1' } }));
-  stopReason(runHook(STOP, { input: input(['Bash']), env: { ...desktop, SESSION_CARD_MIN_TOOLS: '1' } }));
-
-  assertSilent(runHook(STOP, { input: input(['Bash']), env: { ...desktop, SESSION_CARD_MIN_TOOLS: '2' } }));
-  stopReason(runHook(STOP, { input: input(['Bash', 'Read']), env: { ...desktop, SESSION_CARD_MIN_TOOLS: '2' } }));
-
-  for (const editTool of ['Edit', 'Write', 'NotebookEdit', 'MultiEdit']) {
-    stopReason(runHook(STOP, {
-      input: input([editTool]),
-      env: { ...desktop, SESSION_CARD_MIN_TOOLS: '5' },
-    }));
+  for (const [modeLabel, modeEnv] of modes) {
+    for (const c of cases) {
+      const result = stopWith(c.tools, modeEnv, c.env);
+      const label = `${modeLabel}: ${c.name}`;
+      if (!c.blocks) {
+        assertSilent(result);
+      } else {
+        const reason = stopReason(result);
+        if (modeLabel === 'interactive') {
+          assert.match(reason, /interactive mode is on/i, label);
+          assert.match(reason, /"interactive": true/, label);
+        } else {
+          assert.match(reason, /information only, no buttons/, label);
+          assert.doesNotMatch(reason, /interactive mode is on/i, label);
+        }
+      }
+    }
   }
-
-  // Invalid min threshold falls back to 3.
-  assertSilent(runHook(STOP, {
-    input: input(['Bash', 'Read']),
-    env: { ...desktop, SESSION_CARD_MIN_TOOLS: 'not-a-number' },
-  }));
-  stopReason(runHook(STOP, {
-    input: input(['Bash', 'Read', 'Glob']),
-    env: { ...desktop, SESSION_CARD_MIN_TOOLS: 'not-a-number' },
-  }));
-
-  // Default is 0: every turn, even with no tools.
-  stopReason(runHook(STOP, { input: input([]), env: desktop }));
 });
 
 test('Stop hook ignores tool calls before the last real user prompt', () => {

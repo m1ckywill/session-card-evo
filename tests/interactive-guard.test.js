@@ -8,6 +8,7 @@ const {
   htmlExcludes,
   assertNoControls,
 } = require('./helpers/assert-html');
+const { assertGuardOffVariants } = require('./helpers/guard-cases');
 
 function legacySpec() {
   return {
@@ -72,30 +73,11 @@ test('v3 default output has no interactive controls or copy buttons', () => {
 
 test('missing, false, or non-boolean interactive specs produce exact v3 output', () => {
   const baseline = createInteractiveEnv().renderHtml(legacySpec());
-  const variants = [
-    ['omitted', undefined],
-    ['false', false],
-    ['0', 0],
-    ['1', 1],
-    ['string true', 'true'],
-    ['string false', 'false'],
-    ['null', null],
-    ['undefined', undefined],
-    ['object', {}],
-    ['array', []],
-    ['true Boolean object', new Boolean(true)],
-  ];
-
-  for (const [label, value] of variants) {
-    const env = createInteractiveEnv();
-    const spec = legacySpec();
-    if (label !== 'omitted') spec.interactive = value;
-    const html = env.renderHtml(spec);
-    assert.equal(html, baseline, `${label}: output should match v3 baseline exactly`);
-    assertNoControls(html, `${label}: rendered HTML`);
-    htmlExcludes(html, 'data-copy', `${label}: rendered HTML`);
-    htmlExcludes(html, 'data-p', `${label}: rendered HTML`);
-  }
+  assertGuardOffVariants({
+    spec: legacySpec(),
+    baseline,
+    excludes: ['data-copy', 'data-p'],
+  });
 });
 
 test('interactive true restores generic shell controls but no question footer', () => {

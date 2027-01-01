@@ -44,7 +44,7 @@
 .sc-proof{display:flex;flex-direction:column;gap:5px;font-size:12px}.sc-proof>div{display:grid;grid-template-columns:70px minmax(0,1fr);column-gap:8px}.sc-proof .sc-meta{grid-column:2}.sc-proof .sc-tag{width:auto;align-self:start}
 .sc-env{display:flex;flex-direction:column;gap:3px}.sc-env>div{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;font-size:11px;color:var(--text-secondary)}.sc-env>div::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c);flex-shrink:0}.sc-env b{font-size:13px;color:var(--text-primary)}.sc-env code{color:var(--text-primary)}.sc-env em{font-style:normal;color:var(--c);margin-left:auto}
 .sc-diff{display:flex;flex-direction:column;gap:3px;font-size:12px}.sc-diff>div{display:grid;grid-template-columns:minmax(0,1fr) auto 50px;gap:8px;align-items:center}.sc-diff code{color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc-pm{font-family:var(--font-mono);font-size:11px}.sc-pm ins{text-decoration:none;color:var(--sc-done);margin-right:5px}.sc-pm del{text-decoration:none;color:var(--sc-stop)}.sc-db{display:flex;height:4px;border-radius:2px;overflow:hidden;background:var(--surface-1)}.sc-db i{background:var(--sc-done)}.sc-db s{background:var(--sc-stop)}
-.sc-qt{display:flex;align-items:baseline;gap:8px;font-size:14px;font-weight:500;margin-bottom:6px}.sc-q{border:0.5px solid var(--l);border-radius:5px;padding:8px 10px}.sc-qn{flex-shrink:0;min-width:18px;height:18px;border-radius:4px;background:var(--b);color:var(--c);font-size:11px;font-family:var(--font-mono);display:inline-flex;align-items:center;justify-content:center}.sc-op{display:flex;gap:8px;padding:4px 0 4px 2px;color:var(--text-secondary)}.sc-op b{color:var(--text-primary)}.sc-ol{flex-shrink:0;width:16px;font-family:var(--font-mono);color:var(--c)}.sc-ow{display:block;font-size:12px;color:var(--text-muted)}.sc-ow2{font-size:12px;color:var(--text-muted)}.sc-ql{display:flex;gap:8px;padding:3px 0}.sc-hint{font-size:12px;color:var(--text-muted);margin-top:6px}.sc-box2{width:12px;height:12px;border:1px solid var(--border-strong);border-radius:3px;flex-shrink:0}
+.sc-qt{display:flex;align-items:baseline;gap:8px;font-size:14px;font-weight:500;margin-bottom:6px}.sc-form .sc-qt{align-items:center;gap:6px}.sc-q{border:0.5px solid var(--l);border-radius:5px;padding:8px 10px}.sc-qn{flex-shrink:0;min-width:18px;height:18px;border-radius:4px;background:var(--b);color:var(--c);font-size:11px;font-family:var(--font-mono);display:inline-flex;align-items:center;justify-content:center}.sc-op{display:flex;gap:8px;padding:4px 0 4px 2px;color:var(--text-secondary)}.sc-op b{color:var(--text-primary)}.sc-ol{flex-shrink:0;width:16px;font-family:var(--font-mono);color:var(--c)}.sc-ow{display:block;font-size:12px;color:var(--text-muted)}.sc-ow2{font-size:12px;color:var(--text-muted)}.sc-ql{display:flex;gap:8px;padding:3px 0}.sc-hint{font-size:12px;color:var(--text-muted);margin-top:6px}.sc-box2{width:12px;height:12px;border:1px solid var(--border-strong);border-radius:3px;flex-shrink:0}
 .sc-opt{display:flex;gap:8px;align-items:flex-start;padding:6px 10px;margin-top:4px;border:0.5px solid var(--border);border-radius:5px;color:var(--text-secondary);cursor:pointer}.sc-opt input{margin-top:2px;accent-color:var(--sc-you)}.sc-opt b{color:var(--text-primary)}.sc-opt:has(input:checked){border-color:var(--l);background:var(--b)}
 .sc-seg{display:inline-flex;flex-shrink:0;border:0.5px solid var(--border-strong);border-radius:5px;overflow:hidden}.sc-seg label{padding:3px 9px;font-size:12px;cursor:pointer;color:var(--text-secondary)}.sc-seg label+label{border-left:0.5px solid var(--border-strong)}.sc-seg input{position:absolute;opacity:0;pointer-events:none}.sc-seg label:has(input:checked){background:var(--b);color:var(--c);box-shadow:inset 0 0 0 1px var(--l);font-weight:500}.sc-seg label:has(input:focus-visible){outline:2px solid var(--l)}
 .sc-in{display:block;width:100%;box-sizing:border-box;margin-top:6px;font:inherit;font-size:13px;padding:5px 8px;border-radius:5px;border:0.5px solid var(--border-strong);background:var(--surface-1);color:var(--text-primary);resize:vertical}.sc-in[aria-invalid=true]{border-color:var(--border-danger)}
@@ -76,6 +76,7 @@
   const st = (s, d = 'idle') => (STATES.includes(s) ? s : d);
   const icon = (n, extra = '') => (n ? `<i class="ti ti-${esc(n)}"${extra} aria-hidden="true"></i>` : '');
   const arr = (x) => (Array.isArray(x) ? x : x == null ? [] : [x]);
+  const opt = (o) => (typeof o === 'string' ? { label: o } : o);
 
   function cost(it) {
     if (!it || (!it.cost && !it.effort)) return '';
@@ -220,12 +221,12 @@
         return `<div class="sc-rows">${arr(b.rows).map((r) => {
           const s = st(r.state);
           const tag = r.tag || { done: 'Done', you: 'You', next: 'Claude', stop: 'Blocked', idle: 'Later' }[s];
-          return `<div class="sc-row ${s}${r.hot ?? s === 'you' ? ' sc-on' : ''}"><span class="sc-tag">${esc(tag)}</span><span class="sc-tx">${md(r.text)}${cost(r)}</span>${interactive ? arr(r.buttons).map((x) => button(x)).join('') : ''}</div>`;
+          return `<div class="sc-row ${s}${r.hot ?? s === 'you' ? ' sc-on' : ''}"><span class="sc-tag">${esc(tag)}</span><span class="sc-tx">${md(r.text)}${cost(r)}</span>${arr(r.buttons).map((x) => button(x)).join('')}</div>`;
         }).join('')}</div>`;
       },
       note: (b) => `<div class="sc-note ${st(b.state, 'stop')}">${icon(b.icon || (b.state === 'next' ? 'info-circle' : 'alert-triangle'))}<span>${md(b.text)}</span></div>`,
       later: (b) => `<div class="sc-later"><div>${md(b.title || 'Ideas for later, no rush')}</div>${b.text ? md(b.text) : items(b.items, { max: 5 })}</div>`,
-      cmd: (b) => `<div class="sc-cmd"><code>${esc(b.cmd)}</code>${interactive ? `<button type="button" data-copy="${esc(b.cmd)}">Copy</button>` : ''}</div>`,
+      cmd: (b) => `<div class="sc-cmd"><code>${esc(b.cmd)}</code>${button({ label: 'Copy', copy: b.cmd })}</div>`,
       chips: (b) => `<div class="sc-chips">${arr(b.chips).map((c) => `<span class="sc-pill ${st(c.state)}">${md(c.text)}</span>`).join('')}</div>`,
       meta: (b) => `<div class="sc-meta">${md(b.text)}</div>`,
       win: (b) => `<div class="sc-win ${st(b.state, 'done')}">${icon('trending-up')}<span>${md(b.text)}</span>${b.meta ? `<span class="sc-meta">${md(b.meta)}</span>` : ''}</div>`,
@@ -271,26 +272,23 @@
       },
       risk(b) {
         const s = st(b.state, b.irreversible ? 'stop' : 'you');
-        return `<div class="sc-box ${s}" style="border-color:var(--l)"><div class="sc-h">${icon('shield-exclamation')}${md(b.title || 'Risk and rollback')}${b.irreversible ? '<span class="sc-pill" style="margin-left:auto">Irreversible</span>' : ''}</div>${items(b.items, { max: 6 })}${b.rollback ? `<div class="sc-cmd" style="margin-top:10px"><code>${esc(b.rollback)}</code>${interactive ? `<button type="button" data-copy="${esc(b.rollback)}">Copy</button>` : ''}</div>` : ''}</div>`;
+        return `<div class="sc-box ${s}" style="border-color:var(--l)"><div class="sc-h">${icon('shield-exclamation')}${md(b.title || 'Risk and rollback')}${b.irreversible ? '<span class="sc-pill" style="margin-left:auto">Irreversible</span>' : ''}</div>${items(b.items, { max: 6 })}${b.rollback ? `<div class="sc-cmd" style="margin-top:10px"><code>${esc(b.rollback)}</code>${button({ label: 'Copy', copy: b.rollback })}</div>` : ''}</div>`;
       },
       actions: (b) => (interactive ? `<div class="sc-act">${arr(b.buttons).map((x) => button(x)).join('')}</div>` : ''),
 
       decide(b) {
+        const options = arr(b.options).map(opt);
         if (interactive) {
-          const id = ctx.q({ kind: 'radio', label: b.q || b.title, req: b.required !== false, other: !!b.other });
-          const opts = arr(b.options).map((o) => {
-            if (typeof o === 'string') o = { label: o };
-            return `<label class="sc-opt"><input type="radio" name="${id}" value="${esc(o.value || o.label)}"${o.rec ? ' data-rec checked' : ''}><span><b>${md(o.label)}</b>${o.rec ? ' <span class="sc-pill you">Recommended</span>' : ''}${o.why ? `<br>${md(o.why)}` : ''}</span></label>`;
-          }).join('');
+          const id = ctx.q({ kind: 'radio', label: b.q || b.title, req: b.required !== false });
+          const opts = options.map((o) => `<label class="sc-opt"><input type="radio" name="${id}" value="${esc(o.value || o.label)}"${o.rec ? ' data-rec checked' : ''}><span><b>${md(o.label)}</b>${o.rec ? ' <span class="sc-pill you">Recommended</span>' : ''}${o.why ? `<br>${md(o.why)}` : ''}</span></label>`).join('');
           return `<div class="sc-box sc-form ${st(b.state, 'you')} sc-hot" data-qid="${id}"><div class="sc-qt">${icon(b.icon || 'arrows-split')}${md(b.title)}</div>${opts}${b.other ? `<input class="sc-in" placeholder="${esc(b.otherPlaceholder || 'Anything to add (optional)')}">` : ''}<div class="sc-err"></div></div>`;
         }
         const n = qnum(ctx, true);
-        const opts = arr(b.options).map((o, i) => {
-          if (typeof o === 'string') o = { label: o };
+        const opts = options.map((o, i) => {
           const L = String.fromCharCode(97 + i);
           return `<div class="sc-op${o.rec ? ' sc-rec' : ''}"><span class="sc-ol">${L}</span><span><b>${md(o.label)}</b>${o.rec ? ' <span class="sc-pill you">Recommended</span>' : ''}${o.why ? `<span class="sc-ow">${md(o.why)}</span>` : ''}</span></div>`;
         }).join('');
-        const rec = arr(b.options).findIndex((o) => o && o.rec);
+        const rec = options.findIndex((o) => o && o.rec);
         return `<div class="sc-q you"><div class="sc-qt"><span class="sc-qn">${n}</span>${md(b.title)}</div>${opts}<div class="sc-hint">Reply “${n}${rec >= 0 ? String.fromCharCode(97 + rec) : 'a'}”${b.other ? ', or say what you want instead' : ''}.</div></div>`;
       },
       ask(b) {
@@ -328,15 +326,13 @@
         return `<div class="sc-q you"><div class="sc-qt"><span class="sc-qn">${n}</span>${md(b.title)}</div>${b.text ? `<div class="sc-li">${md(b.text)}</div>` : ''}<div class="sc-hint">Reply approve, approve with a change, or no.</div></div>`;
       },
       rank(b) {
+        const items = arr(b.items).map(opt);
         if (interactive) {
           const id = ctx.q({ kind: 'rank', label: b.q || b.title || 'Order for next steps' });
-          return `<div class="sc-box sc-form ${st(b.state, 'next')}" data-qid="${id}"><div class="sc-qt">${icon('list-numbers')}${md(b.title || 'What first?')}</div>${arr(b.items).map((x, i) => {
-            if (typeof x === 'string') x = { label: x };
-            return `<div class="sc-rk" data-v="${esc(x.value || x.label)}"><em>${i + 1}</em><span>${md(x.label)}</span><button type="button" data-mv="-1" aria-label="Move ${esc(x.label)} up">${icon('chevron-up')}</button><button type="button" data-mv="1" aria-label="Move ${esc(x.label)} down">${icon('chevron-down')}</button><button type="button" data-mv="x" aria-label="Drop or restore ${esc(x.label)}">${icon('x')}</button></div>`;
-          }).join('')}</div>`;
+          return `<div class="sc-box sc-form ${st(b.state, 'next')}" data-qid="${id}"><div class="sc-qt">${icon('list-numbers')}${md(b.title || 'What first?')}</div>${items.map((x, i) => `<div class="sc-rk" data-v="${esc(x.value || x.label)}"><em>${i + 1}</em><span>${md(x.label)}</span><button type="button" data-mv="-1" aria-label="Move ${esc(x.label)} up">${icon('chevron-up')}</button><button type="button" data-mv="1" aria-label="Move ${esc(x.label)} down">${icon('chevron-down')}</button><button type="button" data-mv="x" aria-label="Drop or restore ${esc(x.label)}">${icon('x')}</button></div>`).join('')}</div>`;
         }
         const n = qnum(ctx, true);
-        return `<div class="sc-q you"><div class="sc-qt"><span class="sc-qn">${n}</span>${md(b.title || 'What first?')}</div>${arr(b.items).map((x, i) => `<div class="sc-ql"><span class="sc-ol">${i + 1}</span><span>${md(typeof x === 'string' ? x : x.label)}</span></div>`).join('')}<div class="sc-hint">Reply with the order you want, e.g. “2 1 3”, leaving out any to drop.</div></div>`;
+        return `<div class="sc-q you"><div class="sc-qt"><span class="sc-qn">${n}</span>${md(b.title || 'What first?')}</div>${items.map((x, i) => `<div class="sc-ql"><span class="sc-ol">${i + 1}</span><span>${md(x.label)}</span></div>`).join('')}<div class="sc-hint">Reply with the order you want, e.g. “2 1 3”, leaving out any to drop.</div></div>`;
       },
       park(b) {
         if (interactive) {
@@ -359,37 +355,68 @@
       const t = el.querySelector('.sc-in');
       return t && !t.closest('[hidden]') ? t.value.trim() : '';
     };
-    const value = (q) => {
-      const el = qel(q);
-      if (!el) return '';
-      if (q.kind === 'rank') {
-        const rows = [...el.querySelectorAll('.sc-rk')];
-        const on = rows.filter((r) => !r.classList.contains('off')).map((r, i) => `${i + 1}) ${r.dataset.v}`);
-        const off = rows.filter((r) => r.classList.contains('off')).map((r) => r.dataset.v);
-        return on.join(', ') + (off.length ? `; drop: ${off.join(', ')}` : '');
-      }
-      if (q.kind === 'ticks') {
-        const rows = [...el.querySelectorAll('.sc-ckr')].map((r) => [r.dataset.v, r.querySelector('input:checked')?.value]);
-        const group = (k) => rows.filter(([, v]) => v === k).map(([n]) => n);
-        const parts = [['works', group('works')], ['broken', group('broken')], ["didn't try", group('not tried')], ['not marked', rows.filter(([, v]) => !v).map(([n]) => n)]].filter(([, l]) => l.length).map(([k, l]) => `${k}: ${l.join(', ')}`);
-        if (!rows.some(([, v]) => v)) return '';
-        const t = textOf(el);
-        return parts.join('; ') + (t ? `. ${t}` : '');
-      }
-      if (q.kind === 'text') return textOf(el);
+    const readRank = (el) => {
+      const rows = [...el.querySelectorAll('.sc-rk')];
+      const on = rows.filter((r) => !r.classList.contains('off')).map((r, i) => `${i + 1}) ${r.dataset.v}`);
+      const off = rows.filter((r) => r.classList.contains('off')).map((r) => r.dataset.v);
+      if (!off.length) return on.join(', ');
+      if (!on.length) return `drop: ${off.join(', ')}`;
+      return `${on.join(', ')}; drop: ${off.join(', ')}`;
+    };
+    const readTicks = (el) => {
+      const rows = [...el.querySelectorAll('.sc-ckr')].map((r) => [r.dataset.v, r.querySelector('input:checked')?.value]);
+      const group = (k) => rows.filter(([, v]) => v === k).map(([n]) => n);
+      const parts = [['works', group('works')], ['broken', group('broken')], ["didn't try", group('not tried')], ['not marked', rows.filter(([, v]) => !v).map(([n]) => n)]].filter(([, l]) => l.length).map(([k, l]) => `${k}: ${l.join(', ')}`);
+      if (!rows.some(([, v]) => v)) return '';
+      const t = textOf(el);
+      return parts.join('; ') + (t ? `. ${t}` : '');
+    };
+    const readRadio = (el) => {
       const r = el.querySelector('input[type=radio]:checked');
       let v = r ? r.value + (r.hasAttribute('data-rec') ? ' (as you suggested)' : '') : '';
       const t = textOf(el);
       if (t) v += (v ? '. ' : '') + t;
       return v;
     };
+    const QUESTION_KINDS = {
+      radio: {
+        read: readRadio,
+        problem: (q, el, v) => (q.req && !v ? 'Pick one first.' : ''),
+      },
+      text: {
+        read: textOf,
+        problem: (q, el, v) => {
+          if (q.req && !v) return 'Write a few words first.';
+          if (q.min && v.length < q.min) return q.msg || `A few more words, at least ${q.min} characters.`;
+          return '';
+        },
+      },
+      ticks: {
+        read: readTicks,
+        problem: (q, el, v) => (q.req && !v ? 'Mark at least one check.' : ''),
+      },
+      approve: {
+        read: readRadio,
+        problem: (q, el, v) => {
+          if (q.req && !v) return 'Pick one first.';
+          if (el.querySelector('input:checked')?.value === 'approved with a change' && !textOf(el)) return 'Say what to change.';
+          return '';
+        },
+      },
+      rank: {
+        read: readRank,
+        problem: () => '',
+      },
+    };
+    const kindOf = (q) => QUESTION_KINDS[q.kind] || QUESTION_KINDS.radio;
+    const value = (q) => {
+      const el = qel(q);
+      if (!el) return '';
+      return kindOf(q).read(el, q);
+    };
     const problem = (q) => {
       const el = qel(q);
-      const v = value(q);
-      if (q.req && !v) return q.kind === 'text' ? 'Write a few words first.' : q.kind === 'ticks' ? 'Mark at least one check.' : 'Pick one first.';
-      if (q.kind === 'text' && q.min && v.length < q.min) return q.msg || `A few more words, at least ${q.min} characters.`;
-      if (q.kind === 'approve' && el.querySelector('input:checked')?.value === 'approved with a change' && !textOf(el)) return 'Say what to change.';
-      return '';
+      return kindOf(q).problem(q, el, value(q));
     };
     const send = spec.send || {};
     const goLine = () => root.querySelector('input[data-go]:checked')?.value ?? send.go;
@@ -403,26 +430,31 @@
       });
       if (prev) prev.textContent = message();
     };
+    // Shared button feedback: stash the original label once, swap it, then restore after ms.
+    const flashLabel = (btn, content, ms, html) => {
+      if (!btn) return;
+      if (!btn.dataset.label) btn.dataset.label = html ? btn.innerHTML : btn.textContent;
+      clearTimeout(btn._t);
+      if (html) btn.innerHTML = content;
+      else btn.textContent = content;
+      btn._t = setTimeout(() => {
+        if (html) btn.innerHTML = btn.dataset.label;
+        else btn.textContent = btn.dataset.label;
+        delete btn.dataset.label;
+        delete btn._t;
+      }, ms);
+    };
     // sendPrompt adds the text to the user's message box; they press Enter. Buttons stay live so
     // they can be pressed again, and each message ends with a line break so two don't run together.
-    const go = (text, btn) => {
+    const deliver = (text, btn) => {
       if (typeof sendPrompt === 'function') sendPrompt(text + '\n');
       else console.log('[session-card] sendPrompt:', text);
-      if (btn && !btn.dataset.label) {
-        btn.dataset.label = btn.innerHTML;
-        btn.innerHTML = `${icon('check')}Added`;
-        setTimeout(() => { btn.innerHTML = btn.dataset.label; delete btn.dataset.label; }, 1500);
-      }
+      flashLabel(btn, `${icon('check')}Added`, 1500, true);
     };
+    const flash = (btn, label) => flashLabel(btn, label, 1800, false);
     // The card lives in a sandboxed frame where navigator.clipboard is often blocked, so try the
     // older execCommand copy first (it works inside the click), then the clipboard API, and if both
     // fail, select the text so the user can press Cmd+C.
-    const flash = (btn, label) => {
-      if (!btn.dataset.label) btn.dataset.label = btn.textContent;
-      btn.textContent = label;
-      clearTimeout(btn._t);
-      btn._t = setTimeout(() => { btn.textContent = btn.dataset.label; delete btn.dataset.label; }, 1800);
-    };
     const copy = (text, btn) => {
       let ok = false;
       try {
@@ -468,7 +500,7 @@
         if (p && !first) first = el;
       });
       if (first) return first.querySelector('input,textarea')?.focus();
-      go(message(), btn);
+      deliver(message(), btn);
     };
     const onChange = update;
     const onInput = (e) => {
@@ -494,7 +526,7 @@
       } else if (t.hasAttribute('data-send')) {
         submit(t);
       } else if (t.dataset.p) {
-        go(t.dataset.p, t);
+        deliver(t.dataset.p, t);
       }
     };
     const onKeydown = (e) => {
@@ -507,21 +539,23 @@
     root.addEventListener('input', onInput);
     root.addEventListener('click', onClick);
     root.addEventListener('keydown', onKeydown);
-    root._scOff = () => {
+    update();
+    return () => {
       root.removeEventListener('change', onChange);
       root.removeEventListener('input', onInput);
       root.removeEventListener('click', onClick);
       root.removeEventListener('keydown', onKeydown);
-      delete root._scOff;
     };
-    update();
   }
+
+  const WIRED_CLEANUP = new WeakMap();
 
   function render(target, spec) {
     let root = typeof target === 'string' ? document.querySelector(target) : target;
     if (!root) return;
     if (root.dataset.scWired) { // a redraw: swap in a clean element so old listeners go with the old one
-      if (typeof root._scOff === 'function') root._scOff();
+      WIRED_CLEANUP.get(root)?.();
+      WIRED_CLEANUP.delete(root);
       const fresh = root.cloneNode(false);
       root.replaceWith(fresh);
       root = fresh;
@@ -569,7 +603,7 @@
     root.classList.toggle('sc-dark', dark());
     matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => root.classList.toggle('sc-dark', dark()));
     root.innerHTML = html;
-    if (interactive) wire(root, spec, ctx);
+    if (interactive) WIRED_CLEANUP.set(root, wire(root, spec, ctx));
   }
 
   // Plain-text version, for a fallback or a terminal.

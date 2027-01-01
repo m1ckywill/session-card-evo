@@ -7,8 +7,9 @@ SESSION_CARD_INTERACTIVE=1 turns interactive mode on; any other value or unset m
 information-only default.
 """
 import json
-import os
 import sys
+
+import env_mode
 
 INTERACTIVE_CONTEXT = (
     "Session card interactive mode is enabled for this session (SESSION_CARD_INTERACTIVE=1). "
@@ -33,18 +34,10 @@ def drain_stdin():
 
 
 def main():
-    if os.environ.get("SESSION_CARD_HOOK") == "0":
-        return
-    # Cards need the desktop app, claude.ai or mobile; a plain terminal can't draw them.
-    entry = os.environ.get("CLAUDE_CODE_ENTRYPOINT", "")
-    if (not entry or entry == "cli") and os.environ.get("SESSION_CARD_TERMINAL") != "1":
+    if not env_mode.active():
         return
     drain_stdin()
-    context = (
-        INTERACTIVE_CONTEXT
-        if os.environ.get("SESSION_CARD_INTERACTIVE") == "1"
-        else DEFAULT_CONTEXT
-    )
+    context = INTERACTIVE_CONTEXT if env_mode.interactive_enabled() else DEFAULT_CONTEXT
     print(json.dumps({
         "hookSpecificOutput": {
             "hookEventName": "SessionStart",
