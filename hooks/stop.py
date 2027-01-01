@@ -5,7 +5,8 @@ is still running, because then Claude isn't really waiting on the user yet.
 
 SESSION_CARD_HOOK=0 turns it off. It stays quiet in a plain terminal
 (CLAUDE_CODE_ENTRYPOINT=cli) unless SESSION_CARD_TERMINAL=1. SESSION_CARD_MIN_TOOLS sets how many tool
-calls a turn needs before the hook nudges (default 0: every turn).
+calls a turn needs before the hook nudges (default 0: every turn). SESSION_CARD_INTERACTIVE=1 makes
+the nudge ask for interactive cards; any other value keeps the information-only default.
 """
 import json
 import os
@@ -18,6 +19,15 @@ REASON = (
     "Turn check (session-card): you've finished and the user is up next, but there's no session card. "
     "Load the session-card skill and show one now as the very last thing (information only, no "
     "buttons), with no text before it and then one line: Next: \"<the reply they'll most likely send>\". "
+    "If you are actually still waiting on background work, don't show a card; just stop."
+)
+
+INTERACTIVE_REASON = (
+    "Turn check (session-card): you've finished and the user is up next, but there's no session card. "
+    "Interactive mode is on for this session: load the session-card skill and show one now as the "
+    "very last thing with the top-level spec guard \"interactive\": true so controls, forms, copy "
+    "buttons and the answer footer are active, with no text before it and then one line: "
+    "Next: \"<the reply they'll most likely send>\". "
     "If you are actually still waiting on background work, don't show a card; just stop."
 )
 
@@ -128,7 +138,12 @@ def main():
     if len(tools) < min_tools and not EDIT_TOOLS.intersection(tools):
         return  # quick turn: no nudge
 
-    print(json.dumps({"decision": "block", "reason": REASON}))
+    reason = (
+        INTERACTIVE_REASON
+        if os.environ.get("SESSION_CARD_INTERACTIVE") == "1"
+        else REASON
+    )
+    print(json.dumps({"decision": "block", "reason": reason}))
 
 
 if __name__ == "__main__":
