@@ -142,6 +142,7 @@ The renderer is pinned to a version tag, with an integrity hash. Widgets can onl
 ## Developing
 
 - `gallery/index.html` renders every example in `gallery/examples.js`, with buttons for dark mode and phone width. Serve the repo with any static server (`python3 -m http.server`) and open `/gallery/`. `?only=N` shows a single example with no page around it; the README images are taken that way.
+- **Run the renderer tests:** `node --test tests/*.test.js`. The suite uses only Node's built-in test runner and assertions plus a small DOM/host stub in `tests/helpers/`; it needs no install, browser or network access. Scope the command to `tests/*.test.js` rather than bare `node --test`, which would also pick up `reference/hooks/*.test.ts` and fail without its own dependencies.
 - **To release:**
   1. Change `renderer.js` and bump `VERSION`.
   2. Commit and tag `vX.Y.Z`.
