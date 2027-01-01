@@ -364,7 +364,7 @@
       const on = rows.filter((r) => !r.classList.contains('off')).map((r, i) => `${i + 1}) ${r.dataset.v}`);
       const off = rows.filter((r) => r.classList.contains('off')).map((r) => r.dataset.v);
       if (!off.length) return on.join(', ');
-      if (!on.length) return `drop: ${off.join(', ')}`;
+      if (!on.length) return ''; // all dropped composes as 'skipped' via the fallback in message()
       return `${on.join(', ')}; drop: ${off.join(', ')}`;
     };
     const readTicks = (el) => {

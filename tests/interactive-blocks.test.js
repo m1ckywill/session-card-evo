@@ -169,16 +169,21 @@ test('rank composes all-dropped items cleanly and restores partial drop order', 
   env.click(row('A').querySelector('[data-mv="x"]'));
   env.click(row('B').querySelector('[data-mv="x"]'));
   assert.deepEqual(numbers(), ['–', '–']);
-  assert.equal(previewOf(root), 'My answers:\n- Priority: drop: A, B');
+  assert.equal(previewOf(root), 'My answers:\n- Priority: skipped');
 
   env.click(sendButton(root));
   assert.deepEqual(env.sendPromptCalls, [
-    ['My answers:\n- Priority: drop: A, B\n'],
+    ['My answers:\n- Priority: skipped\n'],
   ]);
 
   env.click(row('B').querySelector('[data-mv="x"]'));
   assert.deepEqual(numbers(), ['–', '1']);
   assert.equal(previewOf(root), 'My answers:\n- Priority: 1) B; drop: A');
+
+  env.click(sendButton(root));
+  assert.deepEqual(env.sendPromptCalls.at(-1), [
+    'My answers:\n- Priority: 1) B; drop: A\n',
+  ]);
 });
 
 test('rank reset restores original order, dropped state and preview', () => {
@@ -218,6 +223,41 @@ test('rank reset restores original order, dropped state and preview', () => {
     previewOf(fresh),
     'My answers:\n- Priority: 1) B, 2) A, 3) C',
   );
+});
+
+test('rank preview and composed reply agree through reorder, partial drop and all-dropped skip', () => {
+  const env = createInteractiveEnv();
+  const root = env.render({
+    interactive: true,
+    blocks: [{ type: 'rank', q: 'Priority', title: 'Order', items: ['A', 'B', 'C'] }],
+  });
+  const rows = () => root.querySelectorAll('.sc-rk');
+  const row = (v) => rows().find((r) => r.dataset.v === v);
+  const composed = () => {
+    env.click(sendButton(root));
+    return env.sendPromptCalls.at(-1)[0];
+  };
+
+  // Reorder: C moves up, preview and reply agree.
+  env.click(row('C').querySelector('[data-mv="-1"]'));
+  assert.equal(previewOf(root), 'My answers:\n- Priority: 1) A, 2) C, 3) B');
+  assert.equal(composed(), 'My answers:\n- Priority: 1) A, 2) C, 3) B\n');
+
+  // Partial drop: dropped item leaves the numbered list but stays in the drop suffix.
+  env.click(row('B').querySelector('[data-mv="x"]'));
+  assert.equal(previewOf(root), 'My answers:\n- Priority: 1) A, 2) C; drop: B');
+  assert.equal(composed(), 'My answers:\n- Priority: 1) A, 2) C; drop: B\n');
+
+  // All-dropped composes as 'skipped' in both preview and reply.
+  env.click(row('A').querySelector('[data-mv="x"]'));
+  env.click(row('C').querySelector('[data-mv="x"]'));
+  assert.equal(previewOf(root), 'My answers:\n- Priority: skipped');
+  assert.equal(composed(), 'My answers:\n- Priority: skipped\n');
+
+  // Restoring one item returns to the partial drop suffix, preview and reply still agree.
+  env.click(row('C').querySelector('[data-mv="x"]'));
+  assert.equal(previewOf(root), 'My answers:\n- Priority: 1) C; drop: A, B');
+  assert.equal(composed(), 'My answers:\n- Priority: 1) C; drop: A, B\n');
 });
 
 test('interactive park renders Now/Park/Drop choices with Park suggested and park-all', () => {
