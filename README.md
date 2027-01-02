@@ -1,6 +1,6 @@
 ## TO DO:
 1. Bring over updates from private repo for full claude code mod
-2. Add profile support
+2. Add profile support ✓
 3. Add profiles for Tim (original) & Mike (my tweaks)
 4. Port to opencode
 
@@ -124,6 +124,7 @@ All optional, as environment variables:
 | `SESSION_CARD_MIN_TOOLS=3` | Reminds only after turns with at least this many tool calls or a file edit (default 0: every turn) |
 | `SESSION_CARD_TERMINAL=1` | Lets the hook nudge in a plain terminal session too (off by default) |
 | `SESSION_CARD_INTERACTIVE=1` | Enables opt-in interactive cards for the session: buttons, forms, copy controls, answer footer and preview (off by default; unset, `0`, or any other value keeps cards information-only) |
+| `SESSION_CARD_PROFILE=<name>` | Activates a profile: when set, the card spec includes a `"profile"` field and you can customize `title`, `about`, `project`, and `blocks` without modifying Tim's renderer. The renderer integrity hash remains valid. |
 
 **Setting lifecycle.** Set these variables in the environment before launching Claude Code (or before running the command that starts it). They are read when Claude Code launches and inherited by hook processes for that run. `/clear` does not change them — the SessionStart hook runs again with the same values. `/reload-plugins` reloads plugin files but does not refresh the process environment, so a changed value is not picked up there; restart Claude Code to change any of them. `SESSION_CARD_INTERACTIVE` follows the same lifecycle as `SESSION_CARD_TERMINAL`. The plain-terminal gate still applies to interactive mode: in a plain terminal both hooks stay quiet unless `SESSION_CARD_TERMINAL=1` overrides it. `SESSION_CARD_HOOK=0` still disables both hooks.
 
@@ -135,7 +136,13 @@ The plugin has three parts:
 - **A SessionStart hook** (`hooks/session_start.py`). At session start it reads `SESSION_CARD_INTERACTIVE` and tells Claude whether interactive cards are enabled for that session, so the skill knows whether to set the card spec's `"interactive": true` guard. Without the guard, cards stay information-only.
 - **A stop hook** (`hooks/stop.py`). When a desktop or mobile turn ends with Claude waiting on you and no card, it nudges Claude once with wording that matches the active mode (information-only or interactive). It stays quiet while background agents, workflows or backgrounded commands are still running (servers and watchers aside).
 
-To draw a card, Claude writes a short JSON spec and passes it to the `show_widget` tool, together with a renderer loaded from this repo through jsDelivr:
+To draw a card, Claude writes a short JSON spec and passes it to the `show_widget` tool, together with a renderer loaded from this repo through jsDelivr. If `SESSION_CARD_PROFILE` is set, include a `"profile"` field in the spec.
+
+```html
+<div id="sc"></div>
+<script src="https://cdn.jsdelivr.net/gh/timoconnellaus/session-card@v3.2.0/renderer.js" integrity="…" crossorigin="anonymous"></script>
+<script>SessionCard.render('#sc', { title: "…", about: "…", project: "…", summary: "…", blocks: [ … ], profile: "…" })</script>
+```
 
 ```html
 <div id="sc"></div>

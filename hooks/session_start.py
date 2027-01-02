@@ -37,7 +37,14 @@ def main():
     if not env_mode.active():
         return
     drain_stdin()
-    context = INTERACTIVE_CONTEXT if env_mode.interactive_enabled() else DEFAULT_CONTEXT
+    interactive = env_mode.interactive_enabled()
+    profile = env_mode.profile_enabled()
+    if interactive:
+        context = INTERACTIVE_CONTEXT
+    else:
+        context = DEFAULT_CONTEXT
+    if profile:
+        context += f" (profile: {profile})"
     print(json.dumps({
         "hookSpecificOutput": {
             "hookEventName": "SessionStart",
