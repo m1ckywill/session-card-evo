@@ -38,7 +38,7 @@ def main():
         return
     drain_stdin()
     interactive = env_mode.interactive_enabled()
-    profile = env_mode.profile_enabled()
+    profile = env_mode.profile_name()
     if interactive:
         context = INTERACTIVE_CONTEXT
     else:

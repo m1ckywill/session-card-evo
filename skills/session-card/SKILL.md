@@ -43,7 +43,7 @@ Every card starts with a header, because the user juggles many sessions and need
 - `title` (required): what this session is about, as a short name ("Voice messages on the planning page"). Keep it exactly the same on every card in the session, unless the work really changes.
 - `about` (required): one or two short sentences: the goal, and where it's at now.
 - `project` (optional): the repo or folder name, shown as a small label.
-- `profile` (optional): the configured profile name, when the session context reports one (`SESSION_CARD_PROFILE`, e.g. "(profile: mike)"). Include `"profile": "<name>"` in the spec. The renderer ignores it: Tim's pinned renderer is unchanged and the integrity hash stays valid. Profile customization means writing the `title`, `about`, `project` and `blocks` spec fields for the profile, not touching the renderer.
+- `profile` (optional, only when the session context reports one): carry `"profile": "<name>"` in the spec. The renderer ignores it — the drawing section above covers the full rules — and profile customization means writing the `title`, `about`, `project` and `blocks` spec fields for the profile, not touching the renderer.
 
 `summary` is one sentence for screen readers and the fallback.
 

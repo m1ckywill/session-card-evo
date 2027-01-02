@@ -141,13 +141,7 @@ To draw a card, Claude writes a short JSON spec and passes it to the `show_widge
 ```html
 <div id="sc"></div>
 <script src="https://cdn.jsdelivr.net/gh/timoconnellaus/session-card@v3.2.0/renderer.js" integrity="…" crossorigin="anonymous"></script>
-<script>SessionCard.render('#sc', { title: "…", about: "…", project: "…", summary: "…", blocks: [ … ], profile: "…" })</script>
-```
-
-```html
-<div id="sc"></div>
-<script src="https://cdn.jsdelivr.net/gh/timoconnellaus/session-card@v3.2.0/renderer.js" integrity="…" crossorigin="anonymous"></script>
-<script>SessionCard.render('#sc', { title: "…", about: "…", blocks: [ … ] })</script>
+<script>SessionCard.render('#sc', { title: "…", about: "…", project: "…", summary: "…", blocks: [ … ] /* "profile": "<name>" when SESSION_CARD_PROFILE is set */ })</script>
 ```
 
 The renderer is pinned to a version tag, with an integrity hash. Widgets can only load scripts from a few CDNs, which is why the renderer isn't self-hosted. Claude writes about 1 KB of JSON per card instead of a page of HTML.

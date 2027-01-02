@@ -13,7 +13,7 @@ def interactive_enabled():
     return os.environ.get("SESSION_CARD_INTERACTIVE") == "1"
 
 
-def profile_enabled():
+def profile_name():
     """Return the configured profile name (SESSION_CARD_PROFILE), or None.
 
     A set, non-blank value activates a profile: the card spec includes a
