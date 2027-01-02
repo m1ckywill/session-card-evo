@@ -34,12 +34,16 @@ test('release metadata and docs stay consistent with the renderer version and ha
   assert.ok(skill.includes('parkAll'));
   assert.ok(skill.includes('; drop:'));
   assert.ok(skill.includes('starts unset'));
+  assert.ok(skill.includes('SESSION_CARD_PROFILE'), 'skill should document SESSION_CARD_PROFILE');
+  assert.ok(skill.includes('"profile"'), 'skill should document the profile spec field');
 
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   assert.ok(readme.startsWith('## TO DO:'), 'keep the local TO DO header');
   assert.ok(readme.includes('session-card@v3.2.0/renderer.js'));
   assert.ok(readme.includes('SESSION_CARD_INTERACTIVE=1'));
   assert.ok(readme.includes('SESSION_CARD_TERMINAL=1'));
+  assert.ok(readme.includes('SESSION_CARD_PROFILE'), 'readme should document SESSION_CARD_PROFILE');
+  assert.ok(readme.includes('"profile"'), 'readme should document the profile spec field');
   assert.ok(readme.includes('/clear'));
   assert.ok(readme.includes('/reload-plugins'));
   assert.ok(readme.includes('restart Claude Code'));

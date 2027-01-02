@@ -13,6 +13,17 @@ def interactive_enabled():
     return os.environ.get("SESSION_CARD_INTERACTIVE") == "1"
 
 
+def profile_name():
+    """Return the configured profile name (SESSION_CARD_PROFILE), or None.
+
+    A set, non-blank value activates a profile: the card spec includes a
+    "profile" field and title/about/project/blocks may be customized via
+    spec fields without modifying the renderer.
+    """
+    value = os.environ.get("SESSION_CARD_PROFILE", "")
+    return value.strip() or None
+
+
 def active():
     if os.environ.get("SESSION_CARD_HOOK") == "0":
         return False
