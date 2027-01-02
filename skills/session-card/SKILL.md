@@ -36,12 +36,14 @@ window.SessionCard ? SessionCard.render('#sc', spec) : (document.getElementById(
 ```
 
 In an interactive session, add the top-level guard `"interactive": true` to `spec` (alongside `"blocks"`). Never add it when the SessionStart context says interactive mode is disabled.
+When the SessionStart context reports a profile (`SESSION_CARD_PROFILE`), add the top-level `"profile": "<name>"` to `spec` alongside `"blocks"` with the profile name from the context. The renderer ignores it; just carry the profile's voice through the `title`, `about`, `project` and `blocks` fields. Do not mention the flag or the profile to the user in chat; just draw cards that fit the session.
 
 Every card starts with a header, because the user juggles many sessions and needs to know which one this is without reading back:
 
 - `title` (required): what this session is about, as a short name ("Voice messages on the planning page"). Keep it exactly the same on every card in the session, unless the work really changes.
 - `about` (required): one or two short sentences: the goal, and where it's at now.
 - `project` (optional): the repo or folder name, shown as a small label.
+- `profile` (optional): the configured profile name, when the session context reports one (`SESSION_CARD_PROFILE`, e.g. "(profile: mike)"). Include `"profile": "<name>"` in the spec. The renderer ignores it: Tim's pinned renderer is unchanged and the integrity hash stays valid. Profile customization means writing the `title`, `about`, `project` and `blocks` spec fields for the profile, not touching the renderer.
 
 `summary` is one sentence for screen readers and the fallback.
 
