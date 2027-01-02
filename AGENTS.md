@@ -33,6 +33,36 @@ The reviewer agent enforces these mechanical rules on every diff:
 - `node --test tests/*.test.js` must be green (71+ tests) on `upstream/interactive-parity` before any merge into it; never merge red.
 
 
+## Integration Testing
+
+**All integration tests MUST be run through a sub-agent** to ensure proper session management and consistent test execution.
+
+### Why Sub-Agents for Testing
+
+- Prevents session fragmentation and scattered test processes
+- Ensures consistent test environment and reporting
+- Provides centralized observability of test outcomes
+- Enables proper error handling and recovery patterns
+
+### Test Execution Command
+
+Do **not** run `node --test tests/*.test.js` directly from agent sessions. Instead:
+
+1. **Through sub-agent**: Use the opencode-improvement infrastructure to route test execution through a sub-agent
+2. **Direct human execution**: Only human operators running tests manually outside of agent sessions may run `node --test tests/*.test.js` directly
+
+### Sub-Agent Wrapper
+
+A wrapper script is available at `/home/mike/projects/opencode-improvement/.scratch/run-tests-subagent.sh` that spawns a sub-agent to run the test suite.
+
+**Never commit test results from direct `node --test` execution** in agent session logs. Always route through the sub-agent wrapper.
+
+### Exception
+
+Human operators working outside of agent sessions may run tests directly, but should be aware that this bypasses the session management and observability features.
+
+---
+
 ## Agent skills
 
 ### Issue tracker
